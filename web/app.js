@@ -16,6 +16,9 @@
   const PREFS_KEY = 'openidea.git-graph.prefs.v1';
   const MAX_DETAILS_CACHE = 100;
 
+  const i18n = window.GitGraphI18n;
+  const t = (key, vars) => (i18n ? i18n.t(key, vars) : key);
+
   const detailsCache = new Map();
   let searchTimer = 0;
   let vcsTimer = 0;
@@ -135,7 +138,7 @@
     } else if (window.GitGraphDemo) {
       window.GitGraphDemo.handle(payload, receive);
     } else {
-      showBanner('이 미리보기에서는 Git 저장소에 연결할 수 없습니다.', true);
+      showBanner(t('status.previewUnavailable'), true);
     }
     return seq;
   }
@@ -164,7 +167,7 @@
         break;
       case 'error':
         state.loading = false;
-        showBanner(message.message || '알 수 없는 오류가 발생했습니다.', true);
+        showBanner(message.message || t('err.unknown'), true);
         break;
       case 'action-result':
         handleActionResult(message);
@@ -207,7 +210,7 @@
 
   function loadGraph(showLoading) {
     state.loading = true;
-    if (showLoading !== false) showBanner('저장소를 읽는 중입니다…', false);
+    if (showLoading !== false) showBanner(t('status.loading'), false);
     state.loadSeq = send({
       op: 'load',
       limit: state.limit,
@@ -220,11 +223,11 @@
     state.loading = false;
     state.data = data || null;
     if (!data || !Array.isArray(data.commits)) {
-      showBanner('그래프 데이터를 받지 못했습니다.', true);
+      showBanner(t('err.graphData'), true);
       return;
     }
     if (data.commits.length === 0) {
-      showBanner('이 저장소에는 아직 커밋이 없습니다. 첫 커밋을 만들면 그래프가 나타납니다.', false);
+      showBanner(t('status.emptyRepo'), false);
     } else {
       showBanner('', false);
     }
@@ -242,14 +245,14 @@
   function renderHeader(data) {
     const headPill = $('head-pill');
     if (headPill) {
-      headPill.textContent = data.headBranch || (data.headHash ? data.headHash.slice(0, 8) + ' (detached)' : '저장소 없음');
+      headPill.textContent = data.headBranch || (data.headHash ? data.headHash.slice(0, 8) + ' (detached)' : t('status.none'));
       headPill.title = data.headHash ? 'HEAD: ' + data.headHash : '';
     }
     const dirty = $('dirty-pill');
     if (dirty) {
       if (data.uncommittedCount > 0) {
-        dirty.textContent = data.uncommittedCount + ' 변경';
-        dirty.title = '커밋되지 않은 파일 ' + data.uncommittedCount + '개 — Working Copy 열기';
+        dirty.textContent = t('status.dirty', { count: data.uncommittedCount });
+        dirty.title = t('status.dirtyTitle', { count: data.uncommittedCount });
         dirty.classList.remove('hidden');
       } else {
         dirty.classList.add('hidden');
@@ -264,7 +267,7 @@
     const opPill = $('op-pill');
     const abortBtn = $('btn-abort-op');
     if (opPill) {
-      opPill.textContent = op ? op + ' 진행 중' : '';
+      opPill.textContent = op ? t('status.opRunning', { op: op }) : '';
       opPill.classList.toggle('hidden', !op);
     }
     if (abortBtn) abortBtn.classList.toggle('hidden', !op);
@@ -343,7 +346,7 @@
     if (!container) return;
     container.replaceChildren();
     if (!items.length) {
-      container.appendChild(el('div', 'sidebar-empty', '없음'));
+      container.appendChild(el('div', 'sidebar-empty', t('common.none')));
       return;
     }
     for (const item of items) {
@@ -380,12 +383,12 @@
     const remotes = refs.filter((r) => r.kind === 'remote').sort((a, b) => a.name.localeCompare(b.name));
 
     select.replaceChildren();
-    const all = el('option', null, '모든 브랜치');
+    const all = el('option', null, t('ui.allBranches'));
     all.value = '__ALL__';
     select.appendChild(all);
     if (locals.length) {
       const group = el('optgroup');
-      group.label = '로컬 브랜치';
+      group.label = t('filter.local');
       for (const ref of locals) {
         const option = el('option', null, ref.name);
         option.value = ref.name;
@@ -395,7 +398,7 @@
     }
     if (remotes.length) {
       const group = el('optgroup');
-      group.label = '원격 브랜치';
+      group.label = t('filter.remote');
       for (const ref of remotes) {
         const option = el('option', null, ref.name);
         option.value = ref.name;
@@ -430,7 +433,7 @@
         hash: WORKING_HASH,
         parents: [data.headHash],
         refs: [],
-        subject: '커밋되지 않은 변경 사항 (' + data.uncommittedCount + ')',
+        subject: t('wip.subject', { count: data.uncommittedCount }),
         author: '',
         email: '',
         timestamp: 0,
@@ -447,7 +450,7 @@
     const svg = $('graph-svg');
     if (!list || !svg) return;
     if (!layoutApi) {
-      showBanner('그래프 렌더러를 불러오지 못했습니다.', true);
+      showBanner(t('err.renderer'), true);
       return;
     }
 
@@ -468,7 +471,7 @@
     list.replaceChildren(frag);
 
     if (!rows.length) {
-      list.appendChild(el('div', 'wc-empty', '표시할 커밋이 없습니다.'));
+      list.appendChild(el('div', 'wc-empty', t('graph.empty')));
     }
   }
 
@@ -558,7 +561,7 @@
       badges.appendChild(buildBadge(entry.ref, entry.combinedRemotes));
     }
     if (groupedRefs.length) desc.appendChild(badges);
-    const subject = el('span', 'commit-subject', row.subject || '(메시지 없음)');
+    const subject = el('span', 'commit-subject', row.subject || t('common.noMessage'));
     subject.title = row.subject || '';
     desc.appendChild(subject);
     node.appendChild(desc);
@@ -613,7 +616,7 @@
 
     const remoteNames = extras.map((e) => e.ref.name);
     const titleParts = [ref.fullName || ref.name];
-    if (remoteNames.length) titleParts.push('원격: ' + remoteNames.join(', '));
+    if (remoteNames.length) titleParts.push(t('badge.remotes', { names: remoteNames.join(', ') }));
     else if (ref.upstream) titleParts.push('⇄ ' + ref.upstream);
     badge.title = titleParts.join(' · ');
     return badge;
@@ -672,7 +675,7 @@
       metaNode.textContent = commit ? commit.author + ' · ' + fullDate(commit.timestamp) : '';
     }
     const message = $('detail-message');
-    if (message) message.textContent = data.body || '(메시지 없음)';
+    if (message) message.textContent = data.body || t('common.noMessage');
 
     renderParents(commit);
     renderFiles(data.files || [], null);
@@ -687,7 +690,7 @@
     const hashNode = $('detail-hash');
     if (hashNode) hashNode.textContent = data.fromHash.slice(0, 7) + ' → ' + data.toHash.slice(0, 7);
     const metaNode = $('detail-meta');
-    if (metaNode) metaNode.textContent = '두 커밋 비교';
+    if (metaNode) metaNode.textContent = t('compare.title');
     const message = $('detail-message');
     if (message) {
       const from = commitByHash(data.fromHash);
@@ -704,14 +707,14 @@
     if (!container) return;
     container.replaceChildren();
     if (!commit || !Array.isArray(commit.parents) || !commit.parents.length) return;
-    container.appendChild(el('span', null, commit.parents.length > 1 ? '부모(머지):' : '부모:'));
+    container.appendChild(el('span', null, commit.parents.length > 1 ? t('detail.parentsMerge') : t('detail.parents')));
     for (const parent of commit.parents) {
       const chip = el('button', 'parent-chip', parent.slice(0, 7));
       chip.type = 'button';
       chip.title = parent;
       chip.addEventListener('click', () => {
         if (commitByHash(parent)) selectCommit(parent);
-        else toast('그래프 범위에 없는 부모 커밋입니다.', 'error');
+        else toast(t('err.parentOutsideGraph'), 'error');
       });
       container.appendChild(chip);
     }
@@ -721,12 +724,12 @@
     const container = $('detail-files');
     const count = $('detail-files-count');
     const title = $('detail-files-title');
-    if (title) title.textContent = compare ? '비교 결과 파일' : '변경된 파일';
+    if (title) title.textContent = compare ? t('compare.files') : t('ui.changedFiles');
     if (count) count.textContent = String(files.length);
     if (!container) return;
     container.replaceChildren();
     if (!files.length) {
-      container.appendChild(el('div', 'wc-empty', compare ? '두 커밋 사이에 차이가 없습니다.' : '변경된 파일이 없습니다.'));
+      container.appendChild(el('div', 'wc-empty', compare ? t('compare.noDiff') : t('detail.noFiles')));
       return;
     }
     for (const file of files) {
@@ -765,16 +768,16 @@
         event.preventDefault();
         event.stopPropagation();
         const items = [
-          { label: 'Diff 보기', action: () => row.click() },
+          { label: t('menu.viewDiff'), action: () => row.click() },
         ];
         if (!compare && state.selected) {
           items.push({
-            label: '이 리비전으로 파일 되돌리기…',
+            label: t('menu.resetFileToRevision'),
             danger: true,
             action: () => confirmResetFile(file),
           });
         }
-        items.push({ label: '경로 복사', action: () => copyText(file.path) });
+        items.push({ label: t('menu.copyPath'), action: () => copyText(file.path) });
         showContextMenu(event.clientX, event.clientY, file.path, items);
       });
       container.appendChild(row);
@@ -785,12 +788,12 @@
     if (!state.selected) return;
     const hash = state.selected;
     openModal({
-      title: '파일 되돌리기',
-      confirmText: '되돌리기',
+      title: t('modal.resetFile.title'),
+      confirmText: t('action.revert'),
       danger: true,
       body: [
         warnText(
-          "'" + file.path + "' 파일을 " + hash.slice(0, 7) + ' 시점 내용으로 덮어씁니다. 현재 작업 트리의 변경은 사라집니다.'
+          t('modal.resetFile.body', { path: file.path, hash: hash.slice(0, 7) })
         ),
       ],
       onSubmit: () => gitAction('reset-file', { hash: hash, path: file.path }),
@@ -840,7 +843,7 @@
     if (!container) return;
     container.replaceChildren();
     if (!files.length) {
-      container.appendChild(el('div', 'wc-empty', opts.conflicted ? '충돌 파일이 없습니다.' : '변경된 파일이 없습니다.'));
+      container.appendChild(el('div', 'wc-empty', opts.conflicted ? t('wc.noConflicts') : t('wc.noChanges')));
       return;
     }
     for (const file of files) container.appendChild(buildWorkingRow(file, opts));
@@ -855,27 +858,27 @@
 
     const actions = el('div', 'wc-file-actions');
     if (opts.conflicted) {
-      const resolved = el('button', 'btn btn-sm btn-primary', '해결됨');
+      const resolved = el('button', 'btn btn-sm btn-primary', t('wc.resolved'));
       resolved.type = 'button';
-      resolved.title = '충돌 해결 후 스테이징 (git add)';
+      resolved.title = t('wc.resolvedTitle');
       resolved.addEventListener('click', () => gitAction('stage', { path: file.path }));
       actions.appendChild(resolved);
     } else if (opts.staged) {
-      const unstage = el('button', 'btn btn-sm', '해제');
+      const unstage = el('button', 'btn btn-sm', t('action.unstage'));
       unstage.type = 'button';
-      unstage.title = '스테이징 해제';
+      unstage.title = t('wc.unstageTitle');
       unstage.addEventListener('click', () => gitAction('unstage', { path: file.path }));
       actions.appendChild(unstage);
     } else {
-      const stage = el('button', 'btn btn-sm btn-primary', '스테이징');
+      const stage = el('button', 'btn btn-sm btn-primary', t('action.stage'));
       stage.type = 'button';
-      stage.title = '스테이징 (git add)';
+      stage.title = t('wc.stageTitle');
       stage.addEventListener('click', () => gitAction('stage', { path: file.path }));
       actions.appendChild(stage);
 
-      const discard = el('button', 'btn btn-sm btn-danger', '취소');
+      const discard = el('button', 'btn btn-sm btn-danger', t('action.discard'));
       discard.type = 'button';
-      discard.title = file.untracked ? '파일 삭제' : '변경 사항 되돌리기';
+      discard.title = file.untracked ? t('wc.discardTitleUntracked') : t('wc.discardTitle');
       discard.addEventListener('click', () => confirmDiscard(file));
       actions.appendChild(discard);
     }
@@ -957,44 +960,44 @@
   function openRefMenu(x, y, ref) {
     const items = [];
     if (ref.kind === 'local') {
-      items.push({ label: "'" + ref.name + "' 체크아웃", action: () => checkoutRef(ref) });
-      items.push({ label: "'" + ref.name + "' 현재 브랜치에 병합", action: () => confirmMerge(ref.name) });
-      items.push({ label: "현재 브랜치를 '" + ref.name + "' 위로 리베이스", action: () => confirmRebase(ref.name) });
+      items.push({ label: t('menu.checkout', { name: ref.name }), action: () => checkoutRef(ref) });
+      items.push({ label: t('menu.mergeIntoCurrent', { name: ref.name }), action: () => confirmMerge(ref.name) });
+      items.push({ label: t('menu.rebaseOnto', { name: ref.name }), action: () => confirmRebase(ref.name) });
       if (ref.isHead) {
         items.push({ sep: true });
-        items.push({ label: 'Pull (현재 브랜치)', action: () => doPull() });
-        items.push({ label: 'Push (현재 브랜치)', action: () => doPush() });
+        items.push({ label: t('menu.pullCurrent'), action: () => doPull() });
+        items.push({ label: t('menu.pushCurrent'), action: () => doPush() });
       }
       items.push({ sep: true });
-      items.push({ label: '이름 변경…', action: () => openRenameBranchModal(ref.name) });
+      items.push({ label: t('menu.renameBranch'), action: () => openRenameBranchModal(ref.name) });
       if (!ref.isHead) {
-        items.push({ label: "'" + ref.name + "' 삭제", danger: true, action: () => confirmDeleteBranch(ref.name) });
+        items.push({ label: t('menu.deleteBranch', { name: ref.name }), danger: true, action: () => confirmDeleteBranch(ref.name) });
       }
       items.push({ sep: true });
-      items.push({ label: '브랜치 이름 복사', action: () => copyText(ref.name) });
+      items.push({ label: t('menu.copyBranchName'), action: () => copyText(ref.name) });
     } else if (ref.kind === 'remote') {
       const slash = ref.name.indexOf('/');
       const remote = slash > 0 ? ref.name.slice(0, slash) : 'origin';
       const branch = slash > 0 ? ref.name.slice(slash + 1) : ref.name;
-      items.push({ label: "'" + ref.name + "' 체크아웃 (로컬 추적 브랜치)", action: () => checkoutRef(ref) });
+      items.push({ label: t('menu.checkoutTracking', { name: ref.name }), action: () => checkoutRef(ref) });
       items.push({
-        label: "'" + ref.name + "' 로 fetch 후 fast-forward",
+        label: t('menu.fetchFastForward', { name: ref.name }),
         action: () => gitAction('fetch-branch', { remote: remote, branch: branch, localName: branch }),
       });
-      items.push({ label: "'" + ref.name + "' 현재 브랜치에 병합", action: () => confirmMerge(ref.name) });
-      items.push({ label: "'" + ref.name + "' 현재 브랜치로 Pull", action: () => doPull() });
-      items.push({ label: "현재 브랜치를 '" + ref.name + "' 위로 리베이스", action: () => confirmRebase(ref.name) });
+      items.push({ label: t('menu.mergeIntoCurrent', { name: ref.name }), action: () => confirmMerge(ref.name) });
+      items.push({ label: t('menu.pullIntoCurrent', { name: ref.name }), action: () => doPull() });
+      items.push({ label: t('menu.rebaseOnto', { name: ref.name }), action: () => confirmRebase(ref.name) });
       items.push({ sep: true });
-      items.push({ label: '원격 브랜치 삭제…', danger: true, action: () => confirmDeleteRemoteBranch(ref.name) });
-      items.push({ label: '브랜치 이름 복사', action: () => copyText(ref.name) });
+      items.push({ label: t('menu.deleteRemoteBranch'), danger: true, action: () => confirmDeleteRemoteBranch(ref.name) });
+      items.push({ label: t('menu.copyBranchName'), action: () => copyText(ref.name) });
     } else {
-      items.push({ label: "'" + ref.name + "' 체크아웃 (detached)", action: () => checkoutRef(ref) });
-      items.push({ label: "'" + ref.name + "' 현재 브랜치에 병합", action: () => confirmMerge(ref.name) });
-      items.push({ label: "현재 브랜치를 '" + ref.name + "' 위로 리베이스", action: () => confirmRebase(ref.name) });
+      items.push({ label: t('menu.checkoutDetached', { name: ref.name }), action: () => checkoutRef(ref) });
+      items.push({ label: t('menu.mergeIntoCurrent', { name: ref.name }), action: () => confirmMerge(ref.name) });
+      items.push({ label: t('menu.rebaseOnto', { name: ref.name }), action: () => confirmRebase(ref.name) });
       items.push({ sep: true });
-      items.push({ label: '태그 Push (origin)', action: () => gitAction('push-tag', { name: ref.name, remote: 'origin' }) });
-      items.push({ label: '태그 삭제…', danger: true, action: () => confirmDeleteTag(ref.name) });
-      items.push({ label: '태그 이름 복사', action: () => copyText(ref.name) });
+      items.push({ label: t('menu.pushTag'), action: () => gitAction('push-tag', { name: ref.name, remote: 'origin' }) });
+      items.push({ label: t('menu.deleteTag'), danger: true, action: () => confirmDeleteTag(ref.name) });
+      items.push({ label: t('menu.copyTagName'), action: () => copyText(ref.name) });
     }
     showContextMenu(x, y, ref.kind === 'tag' ? 'tag: ' + ref.name : ref.name, items);
   }
@@ -1003,40 +1006,40 @@
     const commit = commitByHash(hash);
     const header = commit ? commit.shortHash + ' · ' + (commit.subject || '').slice(0, 48) : hash;
     const items = [
-      { label: '이 커밋으로 체크아웃 (detached)', action: () => gitAction('checkout', { target: hash, kind: 'commit' }) },
-      { label: '여기서 새 브랜치 만들기…', action: () => openCreateBranchModal(hash) },
-      { label: '여기에 태그 만들기…', action: () => openCreateTagModal(hash) },
+      { label: t('menu.checkoutCommit'), action: () => gitAction('checkout', { target: hash, kind: 'commit' }) },
+      { label: t('menu.newBranchHere'), action: () => openCreateBranchModal(hash) },
+      { label: t('menu.newTagHere'), action: () => openCreateTagModal(hash) },
       { sep: true },
-      { label: '현재 브랜치에 이 커밋 병합', action: () => confirmMerge(hash) },
-      { label: '현재 브랜치를 이 커밋 위로 리베이스', action: () => confirmRebase(hash) },
+      { label: t('menu.mergeCommit'), action: () => confirmMerge(hash) },
+      { label: t('menu.rebaseOntoCommit'), action: () => confirmRebase(hash) },
       { label: 'Cherry-pick', action: () => gitAction('cherry-pick', { hash: hash }) },
       { label: 'Revert', action: () => gitAction('revert', { hash: hash }) },
       { label: 'Reset…', action: () => openResetModal(hash) },
       { sep: true },
-      { label: '이 커밋과 비교', action: () => startCompare(hash) },
-      { label: '커밋 해시 복사', action: () => copyText(hash) },
+      { label: t('menu.compareWith'), action: () => startCompare(hash) },
+      { label: t('menu.copyCommitHash'), action: () => copyText(hash) },
     ];
-    if (commit) items.push({ label: '커밋 메시지 복사', action: () => copyText(commit.subject || '') });
+    if (commit) items.push({ label: t('menu.copyCommitMessage'), action: () => copyText(commit.subject || '') });
     showContextMenu(x, y, header, items);
   }
 
   function openWorkingFileMenu(x, y, file, opts) {
     const items = [];
     if (opts.conflicted) {
-      items.push({ label: '해결됨으로 표시 (스테이징)', action: () => gitAction('stage', { path: file.path }) });
+      items.push({ label: t('menu.markResolved'), action: () => gitAction('stage', { path: file.path }) });
     } else if (opts.staged) {
-      items.push({ label: '스테이징 해제', action: () => gitAction('unstage', { path: file.path }) });
+      items.push({ label: t('action.unstage'), action: () => gitAction('unstage', { path: file.path }) });
     } else {
-      items.push({ label: '스테이징', action: () => gitAction('stage', { path: file.path }) });
+      items.push({ label: t('action.stage'), action: () => gitAction('stage', { path: file.path }) });
       items.push({
-        label: file.untracked ? '파일 삭제' : '변경 사항 취소',
+        label: file.untracked ? t('modal.discard.titleUntracked') : t('modal.discard.title'),
         danger: true,
         action: () => confirmDiscard(file),
       });
     }
     items.push({ sep: true });
     items.push({
-      label: 'Diff 보기',
+      label: t('menu.viewDiff'),
       action: () =>
         send({
           op: 'open-working-diff',
@@ -1046,7 +1049,7 @@
           status: file.status,
         }),
     });
-    items.push({ label: '경로 복사', action: () => copyText(file.path) });
+    items.push({ label: t('menu.copyPath'), action: () => copyText(file.path) });
     showContextMenu(x, y, file.path, items);
   }
 
@@ -1055,27 +1058,27 @@
     const px = x !== undefined ? x : rect.left + 24;
     const py = y !== undefined ? y : rect.bottom;
     showContextMenu(px, py, stash.selector + ' · ' + stash.message, [
-      { label: '스태시 적용 (Apply)', action: () => gitAction('stash-apply', { selector: stash.selector }) },
-      { label: '스태시 Pop', action: () => gitAction('stash-pop', { selector: stash.selector }) },
-      { label: '스태시에서 브랜치 만들기…', action: () => openStashBranchModal(stash) },
-      { label: '스태시 삭제 (Drop)', danger: true, action: () => confirmStashDrop(stash) },
+      { label: t('menu.stashApply'), action: () => gitAction('stash-apply', { selector: stash.selector }) },
+      { label: t('menu.stashPop'), action: () => gitAction('stash-pop', { selector: stash.selector }) },
+      { label: t('menu.stashBranch'), action: () => openStashBranchModal(stash) },
+      { label: t('menu.stashDrop'), danger: true, action: () => confirmStashDrop(stash) },
       { sep: true },
-      { label: '스태시 이름 복사', action: () => copyText(stash.selector) },
-      { label: '스태시 해시 복사', action: () => copyText(stash.hash) },
+      { label: t('menu.copyStashName'), action: () => copyText(stash.selector) },
+      { label: t('menu.copyStashHash'), action: () => copyText(stash.hash) },
     ]);
   }
 
   function openStashBranchModal(stash) {
     openModal({
-      title: '스태시에서 브랜치 만들기',
-      confirmText: '만들기',
+      title: t('modal.stashBranch.title'),
+      confirmText: t('action.create'),
       body: [
-        field('브랜치 이름', textInput('name', '', 'recover/' + stash.selector.replace(/[^0-9]/g, ''))),
-        warnText(stash.selector + ' 의 변경 사항을 담은 새 브랜치를 만들고 체크아웃합니다.'),
+        field(t('modal.newBranch.name'), textInput('name', '', 'recover/' + stash.selector.replace(/[^0-9]/g, ''))),
+        warnText(t('modal.stashBranch.body', { selector: stash.selector })),
       ],
       onSubmit: (values) => {
         if (!values.name.trim()) {
-          toast('브랜치 이름을 입력하세요.', 'error');
+          toast(t('toast.needBranchName'), 'error');
           return false;
         }
         gitAction('stash-branch', { selector: stash.selector, name: values.name.trim() });
@@ -1085,10 +1088,10 @@
 
   function confirmStashDrop(stash) {
     openModal({
-      title: '스태시 삭제',
-      confirmText: '삭제',
+      title: t('modal.stashDrop.title'),
+      confirmText: t('action.delete'),
       danger: true,
-      body: [warnText(stash.selector + ' 를 삭제합니다. 되돌릴 수 없습니다.')],
+      body: [warnText(t('modal.stashDrop.body', { selector: stash.selector }))],
       onSubmit: () => gitAction('stash-drop', { selector: stash.selector }),
     });
   }
@@ -1096,28 +1099,28 @@
   function openUncommittedMenu(x, y) {
     const wc = state.data && state.data.workingCopy;
     const count = wc ? wc.totalCount : 0;
-    showContextMenu(x, y, '커밋되지 않은 변경 사항 (' + count + ')', [
-      { label: 'Working Copy 열기', action: () => switchView('working') },
-      { label: '모두 스테이징', action: () => gitAction('stage', { all: true }) },
-      { label: '모두 스테이징 해제', action: () => gitAction('unstage', { all: true }) },
+    showContextMenu(x, y, t('wip.subject', { count: count }), [
+      { label: t('wip.open'), action: () => switchView('working') },
+      { label: t('wip.stageAll'), action: () => gitAction('stage', { all: true }) },
+      { label: t('wip.unstageAll'), action: () => gitAction('unstage', { all: true }) },
       { sep: true },
-      { label: '변경 사항 스태시…', action: openStashSaveModal },
-      { label: '변경 사항 리셋…', danger: true, action: openResetUncommittedModal },
-      { label: '추적되지 않은 파일 정리…', danger: true, action: openCleanUntrackedModal },
+      { label: t('wip.stash'), action: openStashSaveModal },
+      { label: t('wip.reset'), danger: true, action: openResetUncommittedModal },
+      { label: t('wip.clean'), danger: true, action: openCleanUntrackedModal },
     ]);
   }
 
   function openResetUncommittedModal() {
     openModal({
-      title: '변경 사항 리셋',
-      confirmText: '리셋',
+      title: t('modal.resetChanges.title'),
+      confirmText: t('action.reset'),
       danger: true,
       body: [
-        field('모드', selectInput('mode', [
-          { value: 'mixed', label: 'Mixed — 작업 트리는 유지, 인덱스만 리셋' },
-          { value: 'hard', label: 'Hard — 모든 변경 사항 폐기' },
+        field(t('modal.resetCommit.mode'), selectInput('mode', [
+          { value: 'mixed', label: t('modal.resetMode.mixed') },
+          { value: 'hard', label: t('modal.resetMode.hard') },
         ], 'mixed')),
-        warnText('HEAD로 리셋합니다. Hard는 커밋되지 않은 변경을 모두 잃습니다.'),
+        warnText(t('modal.resetChanges.body')),
       ],
       onSubmit: (values) => gitAction('reset-uncommitted', { mode: values.mode }),
     });
@@ -1125,12 +1128,12 @@
 
   function openCleanUntrackedModal() {
     openModal({
-      title: '추적되지 않은 파일 정리',
-      confirmText: '정리',
+      title: t('modal.cleanUntracked.title'),
+      confirmText: t('action.clean'),
       danger: true,
       body: [
-        warnText('추적되지 않은 파일을 삭제합니다. 되돌릴 수 없습니다.'),
-        checkboxField('directories', '추적되지 않은 디렉터리도 함께 삭제', true),
+        warnText(t('modal.cleanUntracked.body')),
+        checkboxField('directories', t('modal.cleanUntracked.directories'), true),
       ],
       onSubmit: (values) => gitAction('clean-untracked', { directories: values.directories }),
     });
@@ -1156,7 +1159,7 @@
     title.textContent = opts.title || '';
     body.replaceChildren();
     for (const node of opts.body || []) body.appendChild(node);
-    confirm.textContent = opts.confirmText || '확인';
+    confirm.textContent = opts.confirmText || t('common.confirm');
     confirm.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary');
     modalSubmit = opts.onSubmit || null;
     backdrop.classList.remove('hidden');
@@ -1235,7 +1238,7 @@
 
   function handleActionResult(message) {
     if (message.ok) {
-      toast(message.message || '완료했습니다.', 'success');
+      toast(message.message || t('toast.done'), 'success');
       if (state.pendingPush && message.action === 'commit') {
         state.pendingPush = false;
         doPush();
@@ -1250,7 +1253,7 @@
       loadGraph(false);
     } else {
       state.pendingPush = false;
-      toast(message.message || '작업을 완료하지 못했습니다.', 'error');
+      toast(message.message || t('toast.failed'), 'error');
       loadGraph(false);
     }
   }
@@ -1258,7 +1261,7 @@
   function checkoutRef(ref) {
     if (ref.kind === 'local') {
       if (ref.isHead) {
-        toast("이미 '" + ref.name + "' 브랜치에 있습니다.", 'success');
+        toast(t('toast.alreadyOnBranch', { name: ref.name }), 'success');
         return;
       }
       gitAction('checkout', { target: ref.name, kind: 'local' });
@@ -1290,13 +1293,13 @@
 
   function confirmMerge(target) {
     const body = [
-      field('병합할 소스', textInput('target', target)),
-      checkboxField('noFf', '항상 병합 커밋 생성 (--no-ff)', false),
-      checkboxField('squash', '스쿼시 병합 (--squash)', false),
+      field(t('modal.merge.source'), textInput('target', target)),
+      checkboxField('noFf', t('modal.merge.noFf'), false),
+      checkboxField('squash', t('modal.merge.squash'), false),
     ];
     openModal({
-      title: '브랜치 병합',
-      confirmText: '병합',
+      title: t('modal.merge.title'),
+      confirmText: t('action.merge'),
       body: body,
       onSubmit: (values) => {
         gitAction('merge', {
@@ -1310,9 +1313,9 @@
 
   function confirmRebase(target) {
     openModal({
-      title: '리베이스',
-      confirmText: '리베이스',
-      body: [warnText("현재 브랜치의 커밋을 '" + target + "' 위로 재배치합니다. 충돌 시 작업이 중단됩니다.")],
+      title: t('modal.rebase.title'),
+      confirmText: t('action.rebase'),
+      body: [warnText(t('modal.rebase.body', { target: target }))],
       onSubmit: () => gitAction('rebase', { target: target }),
     });
   }
@@ -1320,16 +1323,16 @@
   function openCreateBranchModal(startPoint) {
     const start = startPoint || 'HEAD';
     openModal({
-      title: '새 브랜치',
-      confirmText: '만들기',
+      title: t('modal.newBranch.title'),
+      confirmText: t('action.create'),
       body: [
-        field('브랜치 이름', textInput('name', '', 'feature/my-branch')),
-        field('시작 지점', textInput('startPoint', start)),
-        checkboxField('checkout', '생성 후 체크아웃', true),
+        field(t('modal.newBranch.name'), textInput('name', '', 'feature/my-branch')),
+        field(t('modal.newBranch.start'), textInput('startPoint', start)),
+        checkboxField('checkout', t('modal.newBranch.checkout'), true),
       ],
       onSubmit: (values) => {
         if (!values.name.trim()) {
-          toast('브랜치 이름을 입력하세요.', 'error');
+          toast(t('toast.needBranchName'), 'error');
           return false;
         }
         gitAction('create-branch', {
@@ -1343,12 +1346,12 @@
 
   function openRenameBranchModal(oldName) {
     openModal({
-      title: '브랜치 이름 변경',
-      confirmText: '변경',
-      body: [field('새 이름', textInput('newName', oldName))],
+      title: t('modal.renameBranch.title'),
+      confirmText: t('action.rename'),
+      body: [field(t('modal.renameBranch.name'), textInput('newName', oldName))],
       onSubmit: (values) => {
         if (!values.newName.trim()) {
-          toast('새 이름을 입력하세요.', 'error');
+          toast(t('toast.needNewName'), 'error');
           return false;
         }
         gitAction('rename-branch', { oldName: oldName, newName: values.newName.trim() });
@@ -1358,12 +1361,12 @@
 
   function confirmDeleteBranch(name) {
     openModal({
-      title: '브랜치 삭제',
-      confirmText: '삭제',
+      title: t('modal.deleteBranch.title'),
+      confirmText: t('action.delete'),
       danger: true,
       body: [
-        warnText("로컬 브랜치 '" + name + "'을(를) 삭제합니다."),
-        checkboxField('force', '병합되지 않은 커밋이 있어도 강제 삭제 (-D)', false),
+        warnText(t('modal.deleteBranch.body', { name: name })),
+        checkboxField('force', t('modal.deleteBranch.force'), false),
       ],
       onSubmit: (values) => gitAction('delete-branch', { name: name, force: values.force }),
     });
@@ -1374,26 +1377,26 @@
     const remote = slash > 0 ? fullName.slice(0, slash) : 'origin';
     const branch = slash > 0 ? fullName.slice(slash + 1) : fullName;
     openModal({
-      title: '원격 브랜치 삭제',
-      confirmText: '삭제',
+      title: t('modal.deleteRemoteBranch.title'),
+      confirmText: t('action.delete'),
       danger: true,
-      body: [warnText("원격 브랜치 '" + fullName + "'을(를) 삭제합니다. 되돌릴 수 없습니다.")],
+      body: [warnText(t('modal.deleteRemoteBranch.body', { name: fullName }))],
       onSubmit: () => gitAction('delete-remote-branch', { remote: remote, branch: branch }),
     });
   }
 
   function openCreateTagModal(hash) {
     openModal({
-      title: '새 태그',
-      confirmText: '만들기',
+      title: t('modal.newTag.title'),
+      confirmText: t('action.create'),
       body: [
-        field('태그 이름', textInput('name', '', 'v1.0.0')),
-        field('대상 커밋', textInput('hash', hash || 'HEAD')),
-        field('메시지 (비우면 lightweight 태그)', textInput('message', '')),
+        field(t('modal.newTag.name'), textInput('name', '', 'v1.0.0')),
+        field(t('modal.newTag.hash'), textInput('hash', hash || 'HEAD')),
+        field(t('modal.newTag.message'), textInput('message', '')),
       ],
       onSubmit: (values) => {
         if (!values.name.trim()) {
-          toast('태그 이름을 입력하세요.', 'error');
+          toast(t('toast.needTagName'), 'error');
           return false;
         }
         gitAction('create-tag', {
@@ -1407,12 +1410,12 @@
 
   function confirmDeleteTag(name) {
     openModal({
-      title: '태그 삭제',
-      confirmText: '삭제',
+      title: t('modal.deleteTag.title'),
+      confirmText: t('action.delete'),
       danger: true,
       body: [
-        warnText("태그 '" + name + "'을(를) 삭제합니다."),
-        checkboxField('deleteRemote', '원격(origin) 태그도 함께 삭제', false),
+        warnText(t('modal.deleteTag.body', { name: name })),
+        checkboxField('deleteRemote', t('modal.deleteTag.remote'), false),
       ],
       onSubmit: (values) => gitAction('delete-tag', { name: name, deleteRemote: values.deleteRemote }),
     });
@@ -1424,12 +1427,12 @@
       confirmText: 'Reset',
       danger: true,
       body: [
-        field('모드', selectInput('mode', [
-          { value: 'soft', label: 'Soft — 변경 사항 유지(스테이징)' },
-          { value: 'mixed', label: 'Mixed — 변경 사항 유지(언스테이징)' },
-          { value: 'hard', label: 'Hard — 모든 변경 사항 폐기' },
+        field(t('modal.resetCommit.mode'), selectInput('mode', [
+          { value: 'soft', label: t('modal.resetCommit.soft') },
+          { value: 'mixed', label: t('modal.resetCommit.mixed') },
+          { value: 'hard', label: t('modal.resetMode.hard') },
         ], 'mixed')),
-        warnText('Hard reset은 커밋되지 않은 변경 사항을 모두 잃습니다.'),
+        warnText(t('modal.resetCommit.hardWarn')),
       ],
       onSubmit: (values) => gitAction('reset', { hash: hash, mode: values.mode }),
     });
@@ -1437,14 +1440,14 @@
 
   function confirmDiscard(file) {
     openModal({
-      title: file.untracked ? '파일 삭제' : '변경 사항 취소',
-      confirmText: file.untracked ? '삭제' : '되돌리기',
+      title: file.untracked ? t('modal.discard.titleUntracked') : t('modal.discard.title'),
+      confirmText: file.untracked ? t('action.delete') : t('action.revert'),
       danger: true,
       body: [
         warnText(
           file.untracked
-            ? "추적되지 않은 파일 '" + file.path + "'을(를) 삭제합니다."
-            : "'" + file.path + "'의 커밋되지 않은 변경 사항을 되돌립니다. 되돌릴 수 없습니다."
+            ? t('modal.discard.bodyUntracked', { path: file.path })
+            : t('modal.discard.body', { path: file.path })
         ),
       ],
       onSubmit: () => gitAction('discard', { path: file.path, untracked: Boolean(file.untracked) }),
@@ -1453,11 +1456,11 @@
 
   function openStashSaveModal() {
     openModal({
-      title: '스태시 저장',
-      confirmText: '저장',
+      title: t('modal.stashSave.title'),
+      confirmText: t('action.save'),
       body: [
-        field('메시지 (선택)', textInput('message', '')),
-        checkboxField('includeUntracked', '추적되지 않은 파일 포함 (-u)', true),
+        field(t('modal.stashSave.message'), textInput('message', '')),
+        checkboxField('includeUntracked', t('modal.stashSave.untracked'), true),
       ],
       onSubmit: (values) =>
         gitAction('stash-save', {
@@ -1472,7 +1475,7 @@
     if (!input) return;
     const message = input.value.trim();
     if (!message) {
-      toast('커밋 메시지를 입력하세요.', 'error');
+      toast(t('toast.needMessage'), 'error');
       input.focus();
       return;
     }
@@ -1481,7 +1484,7 @@
     const pushAfter = $('chk-commit-push') ? $('chk-commit-push').checked : false;
     const wc = state.data && state.data.workingCopy;
     if (!amend && wc && (!wc.staged || wc.staged.length === 0)) {
-      toast('스테이징된 파일이 없습니다. 먼저 변경 사항을 스테이징하세요.', 'error');
+      toast(t('toast.nothingStaged'), 'error');
       return;
     }
     state.pendingPush = pushAfter;
@@ -1496,7 +1499,7 @@
       return;
     }
     state.compareFrom = state.compareFrom === hash ? null : hash;
-    if (state.compareFrom) toast('비교 기준 커밋 선택됨 — 다른 커밋을 Ctrl/Cmd+클릭하세요.', 'success');
+    if (state.compareFrom) toast(t('compare.pickSecond'), 'success');
     renderCompareBar();
     const rows = document.querySelectorAll('.commit-row');
     rows.forEach((row) => row.classList.toggle('compare-selected', row.dataset.hash === state.compareFrom));
@@ -1513,7 +1516,7 @@
     }
     const commit = commitByHash(state.compareFrom);
     const short = commit ? commit.shortHash : state.compareFrom.slice(0, 7);
-    label.textContent = '비교 기준: ' + short + (commit ? ' · ' + (commit.subject || '').slice(0, 30) : '');
+    label.textContent = t('compare.base', { label: short + (commit ? ' · ' + (commit.subject || '').slice(0, 30) : '') });
     bar.classList.remove('hidden');
   }
 
@@ -1579,7 +1582,7 @@
           return;
         }
         if (state.data && state.data.headHash === hash) {
-          toast('이미 HEAD가 이 커밋을 가리킵니다.', 'success');
+          toast(t('toast.alreadyAtHead'), 'success');
           return;
         }
         gitAction('checkout', { target: hash, kind: 'commit' });
@@ -1644,16 +1647,16 @@
       const data = state.data;
       const candidates = (data && data.branches ? data.branches : []).filter((r) => r.kind === 'local' && !r.isHead);
       if (!candidates.length) {
-        toast('병합할 다른 브랜치가 없습니다.', 'error');
+        toast(t('toast.noBranchToMerge'), 'error');
         return;
       }
       openModal({
-        title: '브랜치 병합',
-        confirmText: '병합',
+        title: t('modal.merge.title'),
+        confirmText: t('action.merge'),
         body: [
-          field('병합할 브랜치', selectInput('target', candidates.map((r) => ({ value: r.name, label: r.name })), candidates[0].name)),
-          checkboxField('noFf', '항상 병합 커밋 생성 (--no-ff)', false),
-          checkboxField('squash', '스쿼시 병합 (--squash)', false),
+          field(t('modal.merge.target'), selectInput('target', candidates.map((r) => ({ value: r.name, label: r.name })), candidates[0].name)),
+          checkboxField('noFf', t('modal.merge.noFf'), false),
+          checkboxField('squash', t('modal.merge.squash'), false),
         ],
         onSubmit: (values) =>
           gitAction('merge', { target: values.target, noFf: values.noFf, squash: values.squash }),
@@ -1672,10 +1675,10 @@
         const op = state.data && state.data.workingCopy ? state.data.workingCopy.operation : null;
         if (!op) return;
         openModal({
-          title: '작업 중단',
-          confirmText: '중단',
+          title: t('modal.abort.title'),
+          confirmText: t('ui.abort'),
           danger: true,
-          body: [warnText(op + ' 작업을 중단하고 이전 상태로 되돌립니다.')],
+          body: [warnText(t('modal.abort.body', { op: op }))],
           onSubmit: () => gitAction('abort-op', { operation: op }),
         });
       });
@@ -1868,15 +1871,45 @@
     }
   }
 
+  function applyLocale(locale) {
+    if (!i18n) return;
+    i18n.setLocale(locale);
+    document.documentElement.lang = locale;
+    const select = $('lang-select');
+    if (select) select.value = locale;
+    savePrefs({ locale: locale });
+    // Re-render what the static markup cannot: rows, sidebar, details, banner.
+    if (state.data) {
+      renderHeader(state.data);
+      renderSidebar(state.data);
+      renderBranchOptions(state.data);
+      renderGraph();
+      renderWorkingCopy(state.data);
+    }
+    if (state.compareMode) renderCompareBar();
+  }
+
+  function wireLanguageSelect() {
+    const select = $('lang-select');
+    if (!select) return;
+    select.value = i18n ? i18n.locale : 'en';
+    select.addEventListener('change', (event) => applyLocale(event.target.value));
+  }
+
   function boot() {
     if (!layoutApi) {
-      showBanner('그래프 렌더러를 불러오지 못했습니다.', true);
+      showBanner(t('err.renderer'), true);
       return;
     }
     if (bridge && typeof bridge.onMessage === 'function') {
       bridge.onMessage((payload) => receive(typeof payload === 'string' ? payload : JSON.stringify(payload)));
     }
+    if (i18n) {
+      document.documentElement.lang = i18n.locale;
+      i18n.apply();
+    }
     wireEvents();
+    wireLanguageSelect();
     applySavedPrefs();
     switchView('history');
     loadGraph(true);

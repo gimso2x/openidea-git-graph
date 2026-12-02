@@ -95,6 +95,12 @@ html, body {
   flex: 0 0 auto;
 }
 
+.lang-select {
+  height: 22px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
 .toolbar-sep {
   width: 1px;
   height: 16px;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,30 +10,35 @@
   <div id="app" class="app">
     <header class="toolbar">
       <div class="toolbar-group toolbar-left">
-        <button id="btn-toggle-sidebar" class="btn btn-icon" type="button" title="사이드바 열기/닫기" aria-pressed="true">☰</button>
+        <button id="btn-toggle-sidebar" class="btn btn-icon" type="button" data-i18n-title="ui.toggleSidebar" aria-pressed="true">☰</button>
         <span class="brand-title">Git Graph</span>
-        <span id="head-pill" class="pill pill-head" title="현재 HEAD 브랜치">-</span>
-        <button id="dirty-pill" class="pill pill-dirty hidden" type="button" title="Working Copy로 이동">0 변경</button>
-        <span id="op-pill" class="pill pill-op hidden" title="진행 중인 Git 작업"></span>
-        <button id="btn-abort-op" class="btn btn-sm btn-danger hidden" type="button" title="진행 중인 작업 중단">중단</button>
+        <span id="head-pill" class="pill pill-head" data-i18n-title="ui.headBranch">-</span>
+        <button id="dirty-pill" class="pill pill-dirty hidden" type="button" data-i18n-title="ui.openWorkingCopy">0</button>
+        <span id="op-pill" class="pill pill-op hidden" data-i18n-title="ui.operation"></span>
+        <button id="btn-abort-op" class="btn btn-sm btn-danger hidden" type="button" data-i18n="ui.abort">Abort</button>
       </div>
       <div class="toolbar-group toolbar-actions">
-        <button id="btn-commit-view" class="btn" type="button" title="Working Copy / 커밋 화면 (1)">Commit</button>
-        <button id="btn-fetch" class="btn" type="button" title="git fetch --all --prune --tags">Fetch</button>
-        <button id="btn-pull" class="btn" type="button" title="현재 브랜치 Pull">Pull</button>
-        <button id="btn-push" class="btn" type="button" title="현재 브랜치 Push">Push</button>
+        <button id="btn-commit-view" class="btn" type="button" data-i18n-title="ui.commitView">Commit</button>
+        <button id="btn-fetch" class="btn" type="button" data-i18n-title="ui.fetch">Fetch</button>
+        <button id="btn-pull" class="btn" type="button" data-i18n-title="ui.pull">Pull</button>
+        <button id="btn-push" class="btn" type="button" data-i18n-title="ui.push">Push</button>
         <span class="toolbar-sep" aria-hidden="true"></span>
-        <button id="btn-new-branch" class="btn" type="button" title="HEAD에서 새 브랜치 만들기">Branch</button>
-        <button id="btn-merge-dialog" class="btn" type="button" title="브랜치 병합">Merge</button>
-        <button id="btn-stash-save" class="btn" type="button" title="현재 변경 사항 스태시 저장">Stash</button>
-        <button id="btn-new-tag" class="btn" type="button" title="HEAD에 태그 만들기">Tag</button>
+        <button id="btn-new-branch" class="btn" type="button" data-i18n-title="ui.newBranch">Branch</button>
+        <button id="btn-merge-dialog" class="btn" type="button" data-i18n-title="ui.merge">Merge</button>
+        <button id="btn-stash-save" class="btn" type="button" data-i18n-title="ui.stash">Stash</button>
+        <button id="btn-new-tag" class="btn" type="button" data-i18n-title="ui.newTag">Tag</button>
         <span class="toolbar-sep" aria-hidden="true"></span>
-        <button id="btn-refresh" class="btn btn-primary" type="button" title="새로고침 (R)">새로고침</button>
+        <label class="sr-only" for="lang-select" data-i18n="ui.language">Language</label>
+        <select id="lang-select" class="control lang-select" data-i18n-title="ui.language">
+          <option value="en">English</option>
+          <option value="ko">한국어</option>
+        </select>
+        <button id="btn-refresh" class="btn btn-primary" type="button" data-i18n-title="ui.refresh" data-i18n="ui.refresh">Refresh</button>
       </div>
     </header>
 
     <div class="workspace-body">
-      <aside id="sidebar" class="sidebar" aria-label="저장소 탐색">
+      <aside id="sidebar" class="sidebar" data-i18n-aria="ui.repoNav">
         <div class="sidebar-section">
           <div class="sidebar-section-title">WORKSPACE</div>
           <button id="nav-working-copy" class="sidebar-item" type="button" data-view="working">
@@ -85,64 +90,64 @@
       <div class="center-pane">
         <div id="state-banner" class="state-banner hidden"></div>
 
-        <section id="history-view" class="history-view" aria-label="커밋 히스토리">
+        <section id="history-view" class="history-view" data-i18n-aria="ui.history">
           <div class="filter-bar">
-            <label class="sr-only" for="branch-select">브랜치</label>
-            <select id="branch-select" class="control" title="브랜치 필터">
-              <option value="__ALL__">모든 브랜치</option>
+            <label class="sr-only" for="branch-select" data-i18n="ui.branchFilter">Branch</label>
+            <select id="branch-select" class="control" data-i18n-title="ui.branchFilter">
+              <option value="__ALL__" data-i18n="ui.allBranches">All branches</option>
             </select>
-            <label class="sr-only" for="order-select">정렬</label>
-            <select id="order-select" class="control" title="그래프 정렬 방식">
-              <option value="date">날짜순</option>
-              <option value="topo">토폴로지순</option>
+            <label class="sr-only" for="order-select" data-i18n="ui.order">Order</label>
+            <select id="order-select" class="control" data-i18n-title="ui.order">
+              <option value="date" data-i18n="ui.orderDate">Date order</option>
+              <option value="topo" data-i18n="ui.orderTopo">Topological order</option>
             </select>
-            <label class="sr-only" for="limit-select">표시 개수</label>
-            <select id="limit-select" class="control" title="불러올 커밋 수">
+            <label class="sr-only" for="limit-select" data-i18n="ui.limit">Limit</label>
+            <select id="limit-select" class="control" data-i18n-title="ui.limit">
               <option value="250" selected>250</option>
               <option value="500">500</option>
               <option value="1000">1000</option>
             </select>
-            <input id="search-input" class="control search-input" type="search" placeholder="커밋·해시·작성자·브랜치 검색..." autocomplete="off">
+            <input id="search-input" class="control search-input" type="search" data-i18n-placeholder="ui.search" autocomplete="off">
             <div id="compare-bar" class="compare-bar hidden">
               <span id="compare-label" class="compare-label"></span>
-              <button id="btn-clear-compare" class="btn btn-sm" type="button">비교 해제</button>
+              <button id="btn-clear-compare" class="btn btn-sm" type="button" data-i18n="ui.clearCompare">Clear comparison</button>
             </div>
-            <span class="filter-hint" title="더블클릭: 브랜치/커밋 체크아웃 · Ctrl/Cmd+클릭: 두 커밋 비교">더블클릭 체크아웃 · Ctrl+클릭 비교</span>
+            <span class="filter-hint" data-i18n-title="ui.hint" data-i18n="ui.hint"></span>
           </div>
 
           <main class="main-split">
-            <section class="graph-pane" aria-label="커밋 그래프">
+            <section class="graph-pane" data-i18n-aria="ui.commitList">
               <div class="table-header">
-                <div class="col-graph">그래프</div>
-                <div class="col-desc">설명 및 브랜치</div>
-                <div class="col-date">날짜</div>
-                <div class="col-author">작성자</div>
-                <div class="col-hash">커밋</div>
+                <div class="col-graph" data-i18n="ui.colGraph">Graph</div>
+                <div class="col-desc" data-i18n="ui.colDesc">Description and branches</div>
+                <div class="col-date" data-i18n="ui.colDate">Date</div>
+                <div class="col-author" data-i18n="ui.colAuthor">Author</div>
+                <div class="col-hash" data-i18n="ui.colHash">Commit</div>
               </div>
               <div id="graph-scroll" class="graph-scroll">
                 <div id="graph-canvas-wrap" class="graph-canvas-wrap">
                   <svg id="graph-svg" class="graph-svg" aria-hidden="true"></svg>
-                  <div id="commit-list" class="commit-list" role="listbox" aria-label="커밋 목록"></div>
+                  <div id="commit-list" class="commit-list" role="listbox" data-i18n-aria="ui.commitList"></div>
                 </div>
               </div>
             </section>
 
-            <aside id="detail-pane" class="detail-pane hidden" aria-label="커밋 상세">
+            <aside id="detail-pane" class="detail-pane hidden" data-i18n-aria="ui.detail">
               <div class="detail-header">
                 <div class="detail-title-wrap">
                   <span id="detail-hash" class="detail-hash"></span>
                   <span id="detail-meta" class="detail-meta"></span>
                 </div>
                 <div class="detail-header-actions">
-                  <button id="btn-copy-hash" class="btn btn-sm" type="button">해시 복사</button>
-                  <button id="btn-close-detail" class="btn btn-sm" type="button" aria-label="상세 닫기">닫기</button>
+                  <button id="btn-copy-hash" class="btn btn-sm" type="button" data-i18n="ui.copyHash">Copy hash</button>
+                  <button id="btn-close-detail" class="btn btn-sm" type="button" data-i18n-aria="ui.closeDetail" data-i18n="ui.close">Close</button>
                 </div>
               </div>
               <div class="detail-body">
                 <pre id="detail-message" class="detail-message"></pre>
                 <div id="detail-parents" class="detail-parents"></div>
                 <div class="detail-files-header">
-                  <span id="detail-files-title">변경된 파일</span>
+                  <span id="detail-files-title" data-i18n="ui.changedFiles">Changed files</span>
                   <span id="detail-files-count" class="muted">0</span>
                 </div>
                 <div id="detail-files" class="detail-files"></div>
@@ -151,11 +156,11 @@
           </main>
         </section>
 
-        <section id="working-view" class="working-view hidden" aria-label="Working Copy">
+        <section id="working-view" class="working-view hidden" data-i18n-aria="ui.workingCopy">
           <div class="wc-lists">
             <div id="wc-conflicted-section" class="wc-section wc-conflicted hidden">
               <div class="wc-section-header">
-                <span>충돌 파일 (Conflicted)</span>
+                <span data-i18n="ui.conflicted">Conflicted files</span>
                 <span id="wc-conflicted-count" class="muted">0</span>
               </div>
               <div id="wc-conflicted-list" class="wc-file-list"></div>
@@ -164,10 +169,10 @@
             <div class="wc-section">
               <div class="wc-section-header">
                 <div class="wc-section-title">
-                  <span>스테이징된 파일 (Staged)</span>
+                  <span data-i18n="ui.staged">Staged files</span>
                   <span id="wc-staged-count" class="muted">0</span>
                 </div>
-                <button id="btn-unstage-all" class="btn btn-sm" type="button">모두 해제</button>
+                <button id="btn-unstage-all" class="btn btn-sm" type="button" data-i18n="ui.unstageAll">Unstage all</button>
               </div>
               <div id="wc-staged-list" class="wc-file-list"></div>
             </div>
@@ -175,26 +180,26 @@
             <div class="wc-section">
               <div class="wc-section-header">
                 <div class="wc-section-title">
-                  <span>변경된 파일 (Unstaged)</span>
+                  <span data-i18n="ui.unstaged">Unstaged files</span>
                   <span id="wc-unstaged-count" class="muted">0</span>
                 </div>
-                <button id="btn-stage-all" class="btn btn-sm btn-primary" type="button">모두 스테이징</button>
+                <button id="btn-stage-all" class="btn btn-sm btn-primary" type="button" data-i18n="ui.stageAll">Stage all</button>
               </div>
               <div id="wc-unstaged-list" class="wc-file-list"></div>
             </div>
           </div>
 
           <div class="wc-composer">
-            <textarea id="commit-message-input" class="commit-textarea" rows="4" placeholder="커밋 메시지를 입력하세요 (Ctrl+Enter로 커밋)..."></textarea>
+            <textarea id="commit-message-input" class="commit-textarea" rows="4" data-i18n-placeholder="ui.commitPlaceholder"></textarea>
             <div class="wc-composer-bar">
               <div class="wc-composer-options">
-                <label class="modal-checkbox"><input id="chk-amend" type="checkbox"><span>이전 커밋 수정 (Amend)</span></label>
+                <label class="modal-checkbox"><input id="chk-amend" type="checkbox"><span data-i18n="ui.amend">Amend last commit</span></label>
                 <label class="modal-checkbox"><input id="chk-no-verify" type="checkbox"><span>--no-verify</span></label>
-                <label class="modal-checkbox"><input id="chk-commit-push" type="checkbox"><span>커밋 후 Push</span></label>
+                <label class="modal-checkbox"><input id="chk-commit-push" type="checkbox"><span data-i18n="ui.pushAfter">Push after commit</span></label>
               </div>
               <div class="wc-composer-actions">
-                <button id="btn-wc-stash" class="btn" type="button">스태시 저장</button>
-                <button id="btn-do-commit" class="btn btn-primary" type="button">커밋</button>
+                <button id="btn-wc-stash" class="btn" type="button" data-i18n="ui.saveStash">Save stash</button>
+                <button id="btn-do-commit" class="btn btn-primary" type="button" data-i18n="ui.commit">Commit</button>
               </div>
             </div>
           </div>
@@ -211,8 +216,8 @@
         </div>
         <div id="modal-body" class="modal-body"></div>
         <div class="modal-footer">
-          <button id="modal-cancel" class="btn" type="button">취소</button>
-          <button id="modal-confirm" class="btn btn-primary" type="button">확인</button>
+          <button id="modal-cancel" class="btn" type="button" data-i18n="ui.cancel">Cancel</button>
+          <button id="modal-confirm" class="btn btn-primary" type="button" data-i18n="ui.ok">OK</button>
         </div>
       </div>
     </div>
@@ -220,6 +225,7 @@
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>
 
+  <script src="./i18n.js"></script>
   <script src="./graph.js"></script>
   <script src="./app.js"></script>
 </body>

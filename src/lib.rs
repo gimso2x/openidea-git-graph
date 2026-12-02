@@ -113,7 +113,7 @@ fn resolve_project(ctx: &Invocation) -> Result<Project, Error> {
     host::projects()?
         .into_iter()
         .next()
-        .ok_or_else(|| Error::NotFound("열려 있는 프로젝트가 없습니다.".into()))
+        .ok_or_else(|| Error::NotFound("No project is open.".into()))
 }
 
 fn run_git(project: &Project, args: &[&str]) -> Result<openidea_plugin::ProcessOutput, Error> {
@@ -133,7 +133,7 @@ fn run_git_ok(project: &Project, args: &[&str]) -> Result<String, Error> {
             out.stdout.trim().to_owned()
         };
         Err(Error::Failed(if msg.is_empty() {
-            format!("git {} 실패 (exit {:?})", args.join(" "), out.status)
+            format!("git {} failed (exit {:?})", args.join(" "), out.status)
         } else {
             msg
         }))
@@ -143,17 +143,17 @@ fn run_git_ok(project: &Project, args: &[&str]) -> Result<String, Error> {
 pub fn validate_safe_arg(s: &str, label: &str) -> Result<String, Error> {
     let trimmed = s.trim();
     if trimmed.is_empty() {
-        return Err(Error::Invalid(format!("{label} 값이 비어 있습니다.")));
+        return Err(Error::Invalid(format!("{label} is empty.")));
     }
     if trimmed.starts_with('-') || trimmed.contains('\0') || trimmed.contains('\n') || trimmed.contains('\r') {
-        return Err(Error::Invalid(format!("유효하지 않은 {label}: {trimmed}")));
+        return Err(Error::Invalid(format!("Invalid {label}: {trimmed}")));
     }
     Ok(trimmed.to_owned())
 }
 
 pub fn validate_path(s: &str) -> Result<String, Error> {
     if s.is_empty() || s.contains('\0') || s.contains('\n') || s.contains('\r') {
-        return Err(Error::Invalid("유효하지 않은 파일 경로입니다.".into()));
+        return Err(Error::Invalid("Invalid file path.".into()));
     }
     Ok(s.to_owned())
 }
@@ -165,7 +165,7 @@ pub fn validate_stash_ref(s: &str) -> Result<String, Error> {
         .and_then(|rest| rest.strip_suffix('}'))
         .is_some_and(|num| !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()));
     if !valid {
-        return Err(Error::Invalid(format!("유효하지 않은 스태시 참조: {trimmed}")));
+        return Err(Error::Invalid(format!("Invalid stash reference: {trimmed}")));
     }
     Ok(trimmed.to_owned())
 }
@@ -629,7 +629,7 @@ fn open_commit_file_diff(
     };
 
     if left.is_none() && right.is_none() {
-        return Err(Error::Failed(format!("{safe_path} 파일의 Diff 내용을 불러올 수 없습니다.")));
+        return Err(Error::Failed(format!("Could not load the diff of {safe_path}.")));
     }
 
     let diff = FileDiff {
@@ -678,7 +678,7 @@ fn open_compare_file_diff(
     };
 
     if left.is_none() && right.is_none() {
-        return Err(Error::Failed(format!("{safe_path} 비교 Diff를 불러올 수 없습니다.")));
+        return Err(Error::Failed(format!("Could not load the comparison diff of {safe_path}.")));
     }
 
     let diff = FileDiff {
@@ -757,7 +757,7 @@ fn open_working_file_diff(
     };
 
     if left.is_none() && right.is_none() {
-        return Err(Error::Failed(format!("{safe_path} 작업 트리 Diff를 불러올 수 없습니다.")));
+        return Err(Error::Failed(format!("Could not load the working tree diff of {safe_path}.")));
     }
 
     let diff = FileDiff {
@@ -774,7 +774,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
     let action = req
         .get("action")
         .and_then(Value::as_str)
-        .ok_or_else(|| Error::Invalid("action 필드가 필요합니다.".into()))?;
+        .ok_or_else(|| Error::Invalid("The action field is required.".into()))?;
 
     let str_field = |k: &str| req.get(k).and_then(Value::as_str);
     let bool_field = |k: &str| req.get(k).and_then(Value::as_bool).unwrap_or(false);
@@ -783,12 +783,12 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
         "copy" => {
             let text = str_field("text").unwrap_or_default();
             host::copy_to_clipboard(text)?;
-            Ok("클립보드에 복사했습니다.".into())
+            Ok("Copied to the clipboard.".into())
         }
         "fetch" => {
             let out = run_git_ok(project, &["fetch", "--all", "--prune", "--tags"])?;
             Ok(if out.trim().is_empty() {
-                "Fetch 완료 (--all --prune --tags)".into()
+                "Fetch finished (--all --prune --tags)".into()
             } else {
                 out.trim().to_owned()
             })
@@ -806,7 +806,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             }
             let refs: Vec<&str> = args.iter().map(String::as_str).collect();
             let out = run_git_ok(project, &refs)?;
-            Ok(if out.trim().is_empty() { "Pull 완료".into() } else { out.trim().to_owned() })
+            Ok(if out.trim().is_empty() { "Pull finished".into() } else { out.trim().to_owned() })
         }
         "push" => {
             let mut args: Vec<String> = vec!["push".into()];
@@ -827,46 +827,46 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             }
             let refs: Vec<&str> = args.iter().map(String::as_str).collect();
             let out = run_git_ok(project, &refs)?;
-            Ok(if out.trim().is_empty() { "Push 완료".into() } else { out.trim().to_owned() })
+            Ok(if out.trim().is_empty() { "Push finished".into() } else { out.trim().to_owned() })
         }
         "stage" => {
             if bool_field("all") {
                 let _ = run_git_ok(project, &["add", "-A"])?;
-                return Ok("모든 변경 파일을 스테이징했습니다.".into());
+                return Ok("Staged every changed file.".into());
             }
             let path = validate_path(str_field("path").unwrap_or_default())?;
             let _ = run_git_ok(project, &["add", "--", &path])?;
-            Ok(format!("{path} 스테이징 완료"))
+            Ok(format!("Staged {path}"))
         }
         "unstage" => {
             if bool_field("all") {
                 let res = run_git(project, &["reset", "HEAD"])?;
                 if res.status == Some(0) {
-                    return Ok("모든 스테이징을 해제했습니다.".into());
+                    return Ok("Unstaged everything.".into());
                 }
                 let _ = run_git_ok(project, &["rm", "-r", "--cached", "."])?;
-                return Ok("모든 스테이징을 해제했습니다.".into());
+                return Ok("Unstaged everything.".into());
             }
             let path = validate_path(str_field("path").unwrap_or_default())?;
             let res = run_git(project, &["reset", "HEAD", "--", &path])?;
             if res.status != Some(0) {
                 let _ = run_git_ok(project, &["rm", "--cached", "--", &path])?;
             }
-            Ok(format!("{path} 스테이징 해제 완료"))
+            Ok(format!("Unstaged {path}"))
         }
         "discard" => {
             let path = validate_path(str_field("path").unwrap_or_default())?;
             if bool_field("untracked") {
                 let _ = run_git_ok(project, &["clean", "-f", "-d", "--", &path])?;
-                return Ok(format!("추적되지 않은 파일 {path} 삭제 완료"));
+                return Ok(format!("Deleted the untracked file {path}"));
             }
             let _ = run_git_ok(project, &["checkout", "--", &path])?;
-            Ok(format!("{path} 변경 사항을 되돌렸습니다."))
+            Ok(format!("Discarded the changes to {path}."))
         }
         "commit" => {
             let message = str_field("message").unwrap_or("").trim();
             if message.is_empty() {
-                return Err(Error::Invalid("커밋 메시지를 입력하세요.".into()));
+                return Err(Error::Invalid("Enter a commit message.".into()));
             }
             let mut args = vec!["commit", "-m", message];
             if bool_field("amend") {
@@ -877,9 +877,9 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             }
             let _ = run_git_ok(project, &args)?;
             Ok(if bool_field("amend") {
-                "이전 커밋 수정(Amend) 완료".into()
+                "Amended the last commit.".into()
             } else {
-                "커밋을 생성했습니다.".into()
+                "Created the commit.".into()
             })
         }
         "stash-save" => {
@@ -893,28 +893,28 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             }
             let refs: Vec<&str> = args.iter().map(String::as_str).collect();
             let out = run_git_ok(project, &refs)?;
-            Ok(if out.trim().is_empty() { "스태시에 저장했습니다.".into() } else { out.trim().to_owned() })
+            Ok(if out.trim().is_empty() { "Saved to the stash.".into() } else { out.trim().to_owned() })
         }
         "stash-apply" => {
             let selector = validate_stash_ref(str_field("selector").unwrap_or("stash@{0}"))?;
             let _ = run_git_ok(project, &["stash", "apply", &selector])?;
-            Ok(format!("{selector} 적용 완료"))
+            Ok(format!("Applied {selector}"))
         }
         "stash-pop" => {
             let selector = validate_stash_ref(str_field("selector").unwrap_or("stash@{0}"))?;
             let _ = run_git_ok(project, &["stash", "pop", &selector])?;
-            Ok(format!("{selector} Pop 완료"))
+            Ok(format!("Popped {selector}"))
         }
         "stash-drop" => {
             let selector = validate_stash_ref(str_field("selector").unwrap_or("stash@{0}"))?;
             let _ = run_git_ok(project, &["stash", "drop", &selector])?;
-            Ok(format!("{selector} 삭제 완료"))
+            Ok(format!("Dropped {selector}"))
         }
         "stash-branch" => {
             let selector = validate_stash_ref(str_field("selector").unwrap_or("stash@{0}"))?;
             let name = validate_safe_arg(str_field("name").unwrap_or_default(), "branch name")?;
             let _ = run_git_ok(project, &["stash", "branch", &name, &selector])?;
-            Ok(format!("{selector}에서 브랜치 '{name}'을(를) 만들고 체크아웃했습니다."))
+            Ok(format!("Created and checked out the branch '{name}' from {selector}."))
         }
         "reset-uncommitted" => {
             let mode = match str_field("mode").unwrap_or("mixed") {
@@ -922,7 +922,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
                 _ => "--mixed",
             };
             let _ = run_git_ok(project, &["reset", mode, "HEAD"])?;
-            Ok(format!("커밋되지 않은 변경 사항을 HEAD로 리셋했습니다 ({mode})"))
+            Ok(format!("Reset the uncommitted changes to HEAD ({mode})"))
         }
         "clean-untracked" => {
             let mut args: Vec<&str> = vec!["clean", "-f"];
@@ -931,7 +931,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             }
             let out = run_git_ok(project, &args)?;
             Ok(if out.trim().is_empty() {
-                "추적되지 않은 파일을 정리했습니다.".into()
+                "Cleaned the untracked files.".into()
             } else {
                 out.trim().to_owned()
             })
@@ -940,7 +940,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             let hash = validate_safe_arg(str_field("hash").unwrap_or("HEAD"), "commit hash")?;
             let path = validate_path(str_field("path").unwrap_or_default())?;
             let _ = run_git_ok(project, &["checkout", &hash, "--", &path])?;
-            Ok(format!("{path} 파일을 {} 시점으로 되돌렸습니다.", &hash[..hash.len().min(7)]))
+            Ok(format!("Reset {path} to {}.", &hash[..hash.len().min(7)]))
         }
         "checkout" => {
             let target = validate_safe_arg(str_field("target").unwrap_or_default(), "target")?;
@@ -950,18 +950,18 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
                     let safe_local = validate_safe_arg(local_name, "branch name")?;
                     let res = run_git(project, &["checkout", "-b", &safe_local, "--track", &target])?;
                     if res.status == Some(0) {
-                        return Ok(format!("원격 브랜치 '{target}'를 '{safe_local}'로 체크아웃했습니다."));
+                        return Ok(format!("Checked out the remote branch '{target}' as '{safe_local}'."));
                     }
                     // Local branch already exists: switch to it directly.
                     if res.stderr.contains("already exists") {
                         let _ = run_git_ok(project, &["checkout", &safe_local])?;
-                        return Ok(format!("기존 로컬 브랜치 '{safe_local}'로 체크아웃했습니다."));
+                        return Ok(format!("Checked out the existing local branch '{safe_local}'."));
                     }
                     return Err(Error::Failed(res.stderr.trim().to_owned()));
                 }
             }
             let _ = run_git_ok(project, &["checkout", &target])?;
-            Ok(format!("'{target}'로 체크아웃했습니다."))
+            Ok(format!("Checked out '{target}'."))
         }
         "create-branch" => {
             let name = validate_safe_arg(str_field("name").unwrap_or_default(), "branch name")?;
@@ -969,29 +969,29 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             let checkout = req.get("checkout").and_then(Value::as_bool).unwrap_or(true);
             if checkout {
                 let _ = run_git_ok(project, &["checkout", "-b", &name, &start])?;
-                Ok(format!("브랜치 '{name}' 생성 후 체크아웃했습니다."))
+                Ok(format!("Created and checked out the branch '{name}'."))
             } else {
                 let _ = run_git_ok(project, &["branch", &name, &start])?;
-                Ok(format!("브랜치 '{name}'을(를) 생성했습니다."))
+                Ok(format!("Created the branch '{name}'."))
             }
         }
         "rename-branch" => {
             let old_name = validate_safe_arg(str_field("oldName").unwrap_or_default(), "branch name")?;
             let new_name = validate_safe_arg(str_field("newName").unwrap_or_default(), "new branch name")?;
             let _ = run_git_ok(project, &["branch", "-m", &old_name, &new_name])?;
-            Ok(format!("브랜치 '{old_name}' → '{new_name}' 이름 변경 완료"))
+            Ok(format!("Renamed the branch '{old_name}' to '{new_name}'."))
         }
         "delete-branch" => {
             let name = validate_safe_arg(str_field("name").unwrap_or_default(), "branch name")?;
             let flag = if bool_field("force") { "-D" } else { "-d" };
             let _ = run_git_ok(project, &["branch", flag, &name])?;
-            Ok(format!("로컬 브랜치 '{name}'을(를) 삭제했습니다."))
+            Ok(format!("Deleted the local branch '{name}'."))
         }
         "delete-remote-branch" => {
             let remote = validate_safe_arg(str_field("remote").unwrap_or("origin"), "remote")?;
             let branch = validate_safe_arg(str_field("branch").unwrap_or_default(), "branch name")?;
             let _ = run_git_ok(project, &["push", &remote, "--delete", &branch])?;
-            Ok(format!("원격 브랜치 '{remote}/{branch}'을(를) 삭제했습니다."))
+            Ok(format!("Deleted the remote branch '{remote}/{branch}'."))
         }
         "merge" => {
             let target = validate_safe_arg(str_field("target").unwrap_or_default(), "merge target")?;
@@ -1005,7 +1005,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             args.push(&target);
             let out = run_git_ok(project, &args)?;
             Ok(if out.trim().is_empty() {
-                format!("'{target}' 병합 완료")
+                format!("Merged '{target}'.")
             } else {
                 out.trim().to_owned()
             })
@@ -1014,7 +1014,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             let target = validate_safe_arg(str_field("target").unwrap_or_default(), "rebase target")?;
             let out = run_git_ok(project, &["rebase", &target])?;
             Ok(if out.trim().is_empty() {
-                format!("'{target}' 위로 리베이스 완료")
+                format!("Rebased onto '{target}'.")
             } else {
                 out.trim().to_owned()
             })
@@ -1026,20 +1026,20 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
                 "rebase" => "rebase",
                 "cherry-pick" => "cherry-pick",
                 "revert" => "revert",
-                _ => return Err(Error::Invalid("중단할 진행 중인 작업이 없습니다.".into())),
+                _ => return Err(Error::Invalid("There is no operation in progress to abort.".into())),
             };
             let _ = run_git_ok(project, &[sub, "--abort"])?;
-            Ok(format!("{sub} 작업을 중단했습니다."))
+            Ok(format!("Aborted the {sub}."))
         }
         "cherry-pick" => {
             let hash = validate_safe_arg(str_field("hash").unwrap_or_default(), "commit hash")?;
             let _ = run_git_ok(project, &["cherry-pick", &hash])?;
-            Ok(format!("{} 체리픽 완료", &hash[..hash.len().min(7)]))
+            Ok(format!("Cherry-picked {}.", &hash[..hash.len().min(7)]))
         }
         "revert" => {
             let hash = validate_safe_arg(str_field("hash").unwrap_or_default(), "commit hash")?;
             let _ = run_git_ok(project, &["revert", "--no-edit", &hash])?;
-            Ok(format!("{} 리버트 완료", &hash[..hash.len().min(7)]))
+            Ok(format!("Reverted {}.", &hash[..hash.len().min(7)]))
         }
         "reset" => {
             let hash = validate_safe_arg(str_field("hash").unwrap_or_default(), "commit hash")?;
@@ -1049,7 +1049,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
                 _ => "--mixed",
             };
             let _ = run_git_ok(project, &["reset", mode, &hash])?;
-            Ok(format!("{} ({mode}) 리셋 완료", &hash[..hash.len().min(7)]))
+            Ok(format!("Reset {} ({mode}).", &hash[..hash.len().min(7)]))
         }
         "create-tag" => {
             let name = validate_safe_arg(str_field("name").unwrap_or_default(), "tag name")?;
@@ -1059,7 +1059,7 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             } else {
                 let _ = run_git_ok(project, &["tag", &name, &hash])?;
             }
-            Ok(format!("태그 '{name}'을(를) 생성했습니다."))
+            Ok(format!("Created the tag '{name}'."))
         }
         "delete-tag" => {
             let name = validate_safe_arg(str_field("name").unwrap_or_default(), "tag name")?;
@@ -1068,15 +1068,15 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
                 let remote = validate_safe_arg(str_field("remote").unwrap_or("origin"), "remote")?;
                 let refspec = format!(":refs/tags/{name}");
                 let _ = run_git_ok(project, &["push", &remote, &refspec])?;
-                return Ok(format!("태그 '{name}'을(를) 로컬·원격({remote})에서 삭제했습니다."));
+                return Ok(format!("Deleted the tag '{name}' locally and on {remote}."));
             }
-            Ok(format!("태그 '{name}'을(를) 삭제했습니다."))
+            Ok(format!("Deleted the tag '{name}'."))
         }
         "push-tag" => {
             let name = validate_safe_arg(str_field("name").unwrap_or_default(), "tag name")?;
             let remote = validate_safe_arg(str_field("remote").unwrap_or("origin"), "remote")?;
             let _ = run_git_ok(project, &["push", &remote, &name])?;
-            Ok(format!("태그 '{name}'을(를) {remote}에 push했습니다."))
+            Ok(format!("Pushed the tag '{name}' to {remote}."))
         }
         "fetch-branch" => {
             let remote = validate_safe_arg(str_field("remote").unwrap_or("origin"), "remote")?;
@@ -1085,9 +1085,9 @@ fn execute_git_action(project: &Project, req: &Value) -> Result<String, Error> {
             let _ = run_git_ok(project, &["fetch", &remote, &branch])?;
             let _ = run_git_ok(project, &["checkout", &local])?;
             let _ = run_git_ok(project, &["merge", "--ff-only", &format!("{remote}/{branch}")])?;
-            Ok(format!("{remote}/{branch} → '{local}'로 fetch 후 fast-forward 했습니다."))
+            Ok(format!("Fetched {remote}/{branch} and fast-forwarded '{local}'."))
         }
-        other => Err(Error::Invalid(format!("알 수 없는 Git 액션: {other}"))),
+        other => Err(Error::Invalid(format!("Unknown Git action: {other}"))),
     }
 }
 
@@ -1127,7 +1127,7 @@ impl Views for GitGraph {
         if view != VIEW {
             return Err(Error::NotFound(view.into()));
         }
-        Ok(View::message("Git Graph 웹 뷰를 불러오는 중입니다."))
+        Ok(View::message("Loading the Git Graph view."))
     }
 
     fn handle(&mut self, view: &str, event: ViewEvent, ctx: &Invocation) -> Result<(), Error> {
