@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Git Graph</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="toolbar">
+      <div class="toolbar-group toolbar-left">
+        <button id="btn-toggle-sidebar" class="btn btn-icon" type="button" title="사이드바 열기/닫기" aria-pressed="true">☰</button>
+        <span class="brand-title">Git Graph</span>
+        <span id="head-pill" class="pill pill-head" title="현재 HEAD 브랜치">-</span>
+        <button id="dirty-pill" class="pill pill-dirty hidden" type="button" title="Working Copy로 이동">0 변경</button>
+        <span id="op-pill" class="pill pill-op hidden" title="진행 중인 Git 작업"></span>
+        <button id="btn-abort-op" class="btn btn-sm btn-danger hidden" type="button" title="진행 중인 작업 중단">중단</button>
+      </div>
+      <div class="toolbar-group toolbar-actions">
+        <button id="btn-commit-view" class="btn" type="button" title="Working Copy / 커밋 화면 (1)">Commit</button>
+        <button id="btn-fetch" class="btn" type="button" title="git fetch --all --prune --tags">Fetch</button>
+        <button id="btn-pull" class="btn" type="button" title="현재 브랜치 Pull">Pull</button>
+        <button id="btn-push" class="btn" type="button" title="현재 브랜치 Push">Push</button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button id="btn-new-branch" class="btn" type="button" title="HEAD에서 새 브랜치 만들기">Branch</button>
+        <button id="btn-merge-dialog" class="btn" type="button" title="브랜치 병합">Merge</button>
+        <button id="btn-stash-save" class="btn" type="button" title="현재 변경 사항 스태시 저장">Stash</button>
+        <button id="btn-new-tag" class="btn" type="button" title="HEAD에 태그 만들기">Tag</button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button id="btn-refresh" class="btn btn-primary" type="button" title="새로고침 (R)">새로고침</button>
+      </div>
+    </header>
+
+    <div class="workspace-body">
+      <aside id="sidebar" class="sidebar" aria-label="저장소 탐색">
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">WORKSPACE</div>
+          <button id="nav-working-copy" class="sidebar-item" type="button" data-view="working">
+            <span class="sidebar-item-label">Working Copy</span>
+            <span id="sidebar-dirty-count" class="sidebar-count hidden">0</span>
+          </button>
+          <button id="nav-history" class="sidebar-item active" type="button" data-view="history">
+            <span class="sidebar-item-label">History (Graph)</span>
+          </button>
+        </div>
+
+        <div class="sidebar-section" data-collapsible="branches">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="true">
+            <span class="caret">▾</span>
+            <span>BRANCHES</span>
+            <span id="sidebar-branches-count" class="sidebar-section-count">0</span>
+          </button>
+          <div id="sidebar-branches" class="sidebar-list"></div>
+        </div>
+
+        <div class="sidebar-section" data-collapsible="remotes">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="true">
+            <span class="caret">▾</span>
+            <span>REMOTES</span>
+            <span id="sidebar-remotes-count" class="sidebar-section-count">0</span>
+          </button>
+          <div id="sidebar-remotes" class="sidebar-list"></div>
+        </div>
+
+        <div class="sidebar-section" data-collapsible="tags">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="false">
+            <span class="caret">▸</span>
+            <span>TAGS</span>
+            <span id="sidebar-tags-count" class="sidebar-section-count">0</span>
+          </button>
+          <div id="sidebar-tags" class="sidebar-list hidden"></div>
+        </div>
+
+        <div class="sidebar-section" data-collapsible="stashes">
+          <button class="sidebar-section-toggle" type="button" aria-expanded="true">
+            <span class="caret">▾</span>
+            <span>STASHES</span>
+            <span id="sidebar-stashes-count" class="sidebar-section-count">0</span>
+          </button>
+          <div id="sidebar-stashes" class="sidebar-list"></div>
+        </div>
+      </aside>
+
+      <div class="center-pane">
+        <div id="state-banner" class="state-banner hidden"></div>
+
+        <section id="history-view" class="history-view" aria-label="커밋 히스토리">
+          <div class="filter-bar">
+            <label class="sr-only" for="branch-select">브랜치</label>
+            <select id="branch-select" class="control" title="브랜치 필터">
+              <option value="__ALL__">모든 브랜치</option>
+            </select>
+            <label class="sr-only" for="order-select">정렬</label>
+            <select id="order-select" class="control" title="그래프 정렬 방식">
+              <option value="date">날짜순</option>
+              <option value="topo">토폴로지순</option>
+            </select>
+            <label class="sr-only" for="limit-select">표시 개수</label>
+            <select id="limit-select" class="control" title="불러올 커밋 수">
+              <option value="250" selected>250</option>
+              <option value="500">500</option>
+              <option value="1000">1000</option>
+            </select>
+            <input id="search-input" class="control search-input" type="search" placeholder="커밋·해시·작성자·브랜치 검색..." autocomplete="off">
+            <div id="compare-bar" class="compare-bar hidden">
+              <span id="compare-label" class="compare-label"></span>
+              <button id="btn-clear-compare" class="btn btn-sm" type="button">비교 해제</button>
+            </div>
+            <span class="filter-hint" title="더블클릭: 브랜치/커밋 체크아웃 · Ctrl/Cmd+클릭: 두 커밋 비교">더블클릭 체크아웃 · Ctrl+클릭 비교</span>
+          </div>
+
+          <main class="main-split">
+            <section class="graph-pane" aria-label="커밋 그래프">
+              <div class="table-header">
+                <div class="col-graph">그래프</div>
+                <div class="col-desc">설명 및 브랜치</div>
+                <div class="col-date">날짜</div>
+                <div class="col-author">작성자</div>
+                <div class="col-hash">커밋</div>
+              </div>
+              <div id="graph-scroll" class="graph-scroll">
+                <div id="graph-canvas-wrap" class="graph-canvas-wrap">
+                  <svg id="graph-svg" class="graph-svg" aria-hidden="true"></svg>
+                  <div id="commit-list" class="commit-list" role="listbox" aria-label="커밋 목록"></div>
+                </div>
+              </div>
+            </section>
+
+            <aside id="detail-pane" class="detail-pane hidden" aria-label="커밋 상세">
+              <div class="detail-header">
+                <div class="detail-title-wrap">
+                  <span id="detail-hash" class="detail-hash"></span>
+                  <span id="detail-meta" class="detail-meta"></span>
+                </div>
+                <div class="detail-header-actions">
+                  <button id="btn-copy-hash" class="btn btn-sm" type="button">해시 복사</button>
+                  <button id="btn-close-detail" class="btn btn-sm" type="button" aria-label="상세 닫기">닫기</button>
+                </div>
+              </div>
+              <div class="detail-body">
+                <pre id="detail-message" class="detail-message"></pre>
+                <div id="detail-parents" class="detail-parents"></div>
+                <div class="detail-files-header">
+                  <span id="detail-files-title">변경된 파일</span>
+                  <span id="detail-files-count" class="muted">0</span>
+                </div>
+                <div id="detail-files" class="detail-files"></div>
+              </div>
+            </aside>
+          </main>
+        </section>
+
+        <section id="working-view" class="working-view hidden" aria-label="Working Copy">
+          <div class="wc-lists">
+            <div id="wc-conflicted-section" class="wc-section wc-conflicted hidden">
+              <div class="wc-section-header">
+                <span>충돌 파일 (Conflicted)</span>
+                <span id="wc-conflicted-count" class="muted">0</span>
+              </div>
+              <div id="wc-conflicted-list" class="wc-file-list"></div>
+            </div>
+
+            <div class="wc-section">
+              <div class="wc-section-header">
+                <div class="wc-section-title">
+                  <span>스테이징된 파일 (Staged)</span>
+                  <span id="wc-staged-count" class="muted">0</span>
+                </div>
+                <button id="btn-unstage-all" class="btn btn-sm" type="button">모두 해제</button>
+              </div>
+              <div id="wc-staged-list" class="wc-file-list"></div>
+            </div>
+
+            <div class="wc-section">
+              <div class="wc-section-header">
+                <div class="wc-section-title">
+                  <span>변경된 파일 (Unstaged)</span>
+                  <span id="wc-unstaged-count" class="muted">0</span>
+                </div>
+                <button id="btn-stage-all" class="btn btn-sm btn-primary" type="button">모두 스테이징</button>
+              </div>
+              <div id="wc-unstaged-list" class="wc-file-list"></div>
+            </div>
+          </div>
+
+          <div class="wc-composer">
+            <textarea id="commit-message-input" class="commit-textarea" rows="4" placeholder="커밋 메시지를 입력하세요 (Ctrl+Enter로 커밋)..."></textarea>
+            <div class="wc-composer-bar">
+              <div class="wc-composer-options">
+                <label class="modal-checkbox"><input id="chk-amend" type="checkbox"><span>이전 커밋 수정 (Amend)</span></label>
+                <label class="modal-checkbox"><input id="chk-no-verify" type="checkbox"><span>--no-verify</span></label>
+                <label class="modal-checkbox"><input id="chk-commit-push" type="checkbox"><span>커밋 후 Push</span></label>
+              </div>
+              <div class="wc-composer-actions">
+                <button id="btn-wc-stash" class="btn" type="button">스태시 저장</button>
+                <button id="btn-do-commit" class="btn btn-primary" type="button">커밋</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="context-menu" class="context-menu hidden" role="menu"></div>
+
+    <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="modal-title" class="modal-title"></h2>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+        <div class="modal-footer">
+          <button id="modal-cancel" class="btn" type="button">취소</button>
+          <button id="modal-confirm" class="btn btn-primary" type="button">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./graph.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

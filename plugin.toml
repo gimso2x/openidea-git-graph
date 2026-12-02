@@ -1,0 +1,38 @@
+id = "skkim.git-graph"
+name = "Git Graph"
+version = "0.1.0"
+description = "VS Code Git Graph style branch graph with high-contrast lanes, commit file diffs, and right-click Git actions."
+authors = ["skkim"]
+license = "MIT"
+categories = ["vcs"]
+engines.openidea = "^1.19"
+wasm = "dist/plugin.wasm"
+activation = ["on-view:git-graph", "on-event:vcs-changed", "on-command:*"]
+
+[capabilities]
+required = ["project.read", "events", "process:git"]
+optional = ["clipboard"]
+
+[capabilities.reasons]
+"project.read" = "Detects the open project root for Git commands."
+"events" = "Refreshes the commit graph automatically when repository state changes."
+"process:git" = "Reads git log/branches/diffs and executes user-triggered Git actions (checkout, merge, pull, push, rebase, cherry-pick, reset)."
+"clipboard" = "Copies commit hashes and messages when requested from the context menu."
+
+[[contributes.views]]
+id = "git-graph"
+title = "Git Graph"
+icon = "icons/git-graph.svg"
+location = "left"
+web = "web/index.html"
+header = "none"
+
+[[contributes.commands]]
+id = "open"
+title = "Git Graph: Open"
+category = "Git Graph"
+
+[[contributes.commands]]
+id = "refresh"
+title = "Git Graph: Refresh"
+category = "Git Graph"
