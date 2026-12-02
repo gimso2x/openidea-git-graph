@@ -2,7 +2,7 @@
 
 [Sourcetree](https://www.sourcetreeapp.com/)와 VS Code Git Graph 스타일의 커밋 그래프를 [OpenIDEA](https://github.com/l0ng-ai/openidea) 하단 패널에 붙이는 플러그인입니다.
 
-[docs/screenshot.png]
+![하단 패널의 Git Graph](docs/screenshot.png)
 
 ## 기능
 

@@ -2,7 +2,7 @@
 
 A Sourcetree and VS Code Git Graph style commit graph for [OpenIDEA](https://github.com/l0ng-ai/openidea), docked in the bottom panel.
 
-[docs/screenshot.png]
+![Git Graph in the bottom panel](docs/screenshot.png)
 
 ## What it does
 
