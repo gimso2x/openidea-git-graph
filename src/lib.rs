@@ -410,15 +410,20 @@ fn detect_in_progress_op(project: &Project) -> Option<String> {
     None
 }
 
-fn load_working_copy(project: &Project) -> Result<WorkingCopyStatus, Error> {
+fn load_working_copy(project: &Project, has_head: bool) -> Result<WorkingCopyStatus, Error> {
     let raw = run_git_ok(project, &["status", "--porcelain=v1", "-uall"])?;
     let mut status = parse_porcelain_status(&raw);
-    status.operation = detect_in_progress_op(project);
-    status.last_commit_message = run_git(project, &["log", "-1", "--format=%B"])
-        .ok()
-        .filter(|o| o.status == Some(0))
-        .map(|o| o.stdout.trim_end().to_owned())
-        .filter(|s| !s.is_empty());
+    // Avoid 4 rev-parse subprocesses on every refresh when no staged/conflicted state exists.
+    if !status.conflicted.is_empty() || !status.staged.is_empty() {
+        status.operation = detect_in_progress_op(project);
+    }
+    if has_head {
+        status.last_commit_message = run_git(project, &["log", "-1", "--format=%B"])
+            .ok()
+            .filter(|o| o.status == Some(0))
+            .map(|o| o.stdout.trim_end().to_owned())
+            .filter(|s| !s.is_empty());
+    }
     Ok(status)
 }
 
@@ -432,20 +437,6 @@ fn load_stashes(project: &Project) -> Vec<StashInfo> {
 
 fn load_graph(project: &Project, limit: u32, branch: Option<&str>, order: &str) -> Result<GraphPayload, Error> {
     let repo_root = run_git_ok(project, &["rev-parse", "--show-toplevel"])?.trim().to_owned();
-    let head_branch = run_git(project, &["symbolic-ref", "--short", "HEAD"])
-        .ok()
-        .filter(|o| o.status == Some(0))
-        .map(|o| o.stdout.trim().to_owned())
-        .filter(|s| !s.is_empty());
-    let head_hash = run_git(project, &["rev-parse", "HEAD"])
-        .ok()
-        .filter(|o| o.status == Some(0))
-        .map(|o| o.stdout.trim().to_owned())
-        .filter(|s| !s.is_empty());
-
-    let working_copy = load_working_copy(project).unwrap_or_default();
-    let uncommitted_count = working_copy.total_count;
-    let stashes = load_stashes(project);
 
     let refs_raw = run_git_ok(
         project,
@@ -459,10 +450,34 @@ fn load_graph(project: &Project, limit: u32, branch: Option<&str>, order: &str) 
         ],
     )?;
     let branches = parse_refs(&refs_raw);
+    let mut head_branch: Option<String> = None;
+    let mut head_hash: Option<String> = None;
     let mut refs_by_hash: HashMap<String, Vec<RefInfo>> = HashMap::new();
     for r in &branches {
+        if r.is_head && r.kind == "local" && head_branch.is_none() {
+            head_branch = Some(r.name.clone());
+            head_hash = Some(r.hash.clone());
+        }
         refs_by_hash.entry(r.hash.clone()).or_default().push(r.clone());
     }
+
+    // Only spawn symbolic-ref / rev-parse HEAD on detached HEAD or unborn repos.
+    if head_hash.is_none() {
+        head_branch = run_git(project, &["symbolic-ref", "--short", "HEAD"])
+            .ok()
+            .filter(|o| o.status == Some(0))
+            .map(|o| o.stdout.trim().to_owned())
+            .filter(|s| !s.is_empty());
+        head_hash = run_git(project, &["rev-parse", "HEAD"])
+            .ok()
+            .filter(|o| o.status == Some(0))
+            .map(|o| o.stdout.trim().to_owned())
+            .filter(|s| !s.is_empty());
+    }
+
+    let working_copy = load_working_copy(project, head_hash.is_some()).unwrap_or_default();
+    let uncommitted_count = working_copy.total_count;
+    let stashes = load_stashes(project);
 
     let remotes = run_git(project, &["remote"])
         .ok()
@@ -515,22 +530,29 @@ fn load_graph(project: &Project, limit: u32, branch: Option<&str>, order: &str) 
     })
 }
 
+pub fn parse_show_body_and_name_status(raw: &str) -> (String, &str) {
+    if let Some((body, rest)) = raw.split_once('\x1e') {
+        (body.trim_end().to_owned(), rest.trim_start_matches(['\r', '\n']))
+    } else {
+        (raw.trim_end().to_owned(), "")
+    }
+}
+
 fn load_commit_details(project: &Project, hash: &str) -> Result<Value, Error> {
     let safe_hash = validate_safe_arg(hash, "commit hash")?;
-    let body = run_git_ok(project, &["show", "--no-patch", "--format=%B", &safe_hash])?;
-    let name_status = run_git_ok(
+    let show_raw = run_git_ok(
         project,
         &[
-            "diff-tree",
-            "--no-commit-id",
-            "--name-status",
-            "-r",
-            "-m",
+            "show",
             "--first-parent",
+            "-m",
             "--root",
+            "--format=%B%x1e",
+            "--name-status",
             &safe_hash,
         ],
     )?;
+    let (body, name_status) = parse_show_body_and_name_status(&show_raw);
     let numstat = run_git(
         project,
         &[
@@ -1315,5 +1337,13 @@ mod tests {
         assert!(validate_safe_arg("--upload-pack=evil", "branch").is_err());
         assert!(validate_safe_arg("", "branch").is_err());
         assert_eq!(validate_safe_arg("feature/git-graph", "branch").unwrap(), "feature/git-graph");
+    }
+
+    #[test]
+    fn splits_show_body_and_name_status() {
+        let raw = "Subject line\n\nBody text\n\x1e\nM\tsrc/a.rs\nA\tsrc/b.rs\n";
+        let (body, ns) = parse_show_body_and_name_status(raw);
+        assert_eq!(body, "Subject line\n\nBody text");
+        assert_eq!(ns, "M\tsrc/a.rs\nA\tsrc/b.rs\n");
     }
 }

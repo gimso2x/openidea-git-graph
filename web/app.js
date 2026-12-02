@@ -13,6 +13,30 @@
   const ROW_HEIGHT = 30;
   const MIN_GRAPH_W = 140;
   const WORKING_HASH = '__WORKING__';
+  const PREFS_KEY = 'openidea.git-graph.prefs.v1';
+  const MAX_DETAILS_CACHE = 100;
+
+  const detailsCache = new Map();
+  let searchTimer = 0;
+  let vcsTimer = 0;
+
+  function loadPrefs() {
+    try {
+      const raw = window.localStorage.getItem(PREFS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function savePrefs(patch) {
+    try {
+      const next = Object.assign(loadPrefs(), patch);
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    } catch (_) {
+      /* ignore storage errors in restricted webviews */
+    }
+  }
 
   const state = {
     seq: 0,
@@ -146,7 +170,8 @@
         handleActionResult(message);
         break;
       case 'vcs-changed':
-        loadGraph(false);
+        window.clearTimeout(vcsTimer);
+        vcsTimer = window.setTimeout(() => loadGraph(false), 250);
         break;
       default:
         break;
@@ -438,8 +463,9 @@
     const graphWidth = Math.max(MIN_GRAPH_W, Math.ceil(layout.width));
     document.documentElement.style.setProperty('--gg-graph-w', graphWidth + 'px');
 
-    list.replaceChildren();
-    rows.forEach((row, index) => list.appendChild(buildRow(row, index)));
+    const frag = document.createDocumentFragment();
+    rows.forEach((row, index) => frag.appendChild(buildRow(row, index)));
+    list.replaceChildren(frag);
 
     if (!rows.length) {
       list.appendChild(el('div', 'wc-empty', '표시할 커밋이 없습니다.'));
@@ -605,6 +631,13 @@
   }
 
   function loadDetails(hash, silent) {
+    if (hash && detailsCache.has(hash)) {
+      const cached = detailsCache.get(hash);
+      detailsCache.delete(hash);
+      detailsCache.set(hash, cached);
+      applyDetails(cached);
+      return;
+    }
     state.detailsSeq = send({ op: 'details', hash: hash });
     if (!silent) {
       const pane = $('detail-pane');
@@ -622,6 +655,13 @@
     state.compareMode = null;
     const pane = $('detail-pane');
     if (!pane || !data) return;
+    if (data.hash) {
+      if (detailsCache.size >= MAX_DETAILS_CACHE) {
+        const oldest = detailsCache.keys().next().value;
+        if (oldest) detailsCache.delete(oldest);
+      }
+      detailsCache.set(data.hash, data);
+    }
     pane.classList.remove('hidden');
 
     const commit = commitByHash(data.hash);
@@ -1648,6 +1688,7 @@
         if (!sidebar) return;
         const collapsed = sidebar.classList.toggle('collapsed');
         toggle.setAttribute('aria-pressed', collapsed ? 'false' : 'true');
+        savePrefs({ sidebarCollapsed: collapsed });
       });
     }
 
@@ -1678,15 +1719,18 @@
     });
     $('order-select').addEventListener('change', (event) => {
       state.order = event.target.value;
+      savePrefs({ order: state.order });
       loadGraph(false);
     });
     $('limit-select').addEventListener('change', (event) => {
       state.limit = Number(event.target.value) || 250;
+      savePrefs({ limit: state.limit });
       loadGraph(false);
     });
     $('search-input').addEventListener('input', (event) => {
       state.search = event.target.value;
-      renderGraph();
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => renderGraph(), 120);
     });
 
     $('btn-stage-all').addEventListener('click', () => gitAction('stage', { all: true }));
@@ -1738,21 +1782,90 @@
     document.addEventListener('scroll', closeContextMenu, true);
     window.addEventListener('resize', closeContextMenu);
 
+    function moveCommitSelection(delta) {
+      if (state.view !== 'history') return;
+      const rows = Array.from(document.querySelectorAll('#commit-list .commit-row'));
+      if (!rows.length) return;
+      let idx = rows.findIndex((r) => r.dataset.hash === state.selected);
+      if (idx < 0) idx = delta > 0 ? 0 : rows.length - 1;
+      else idx = Math.max(0, Math.min(rows.length - 1, idx + delta));
+      const target = rows[idx];
+      if (!target || !target.dataset.hash) return;
+      selectCommit(target.dataset.hash);
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
     document.addEventListener('keydown', (event) => {
       const tag = (event.target && event.target.tagName) || '';
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       if (event.key === 'Escape') {
         closeContextMenu();
-        if (!$('modal-backdrop').classList.contains('hidden')) closeModal();
-        else if (state.compareFrom) clearCompare();
+        if (!$('modal-backdrop').classList.contains('hidden')) {
+          closeModal();
+        } else if (event.target === $('search-input') && $('search-input').value) {
+          $('search-input').value = '';
+          state.search = '';
+          renderGraph();
+        } else if (state.compareFrom) {
+          clearCompare();
+        }
         return;
       }
       if (typing) return;
+      if (event.key === '/') {
+        const search = $('search-input');
+        if (search && state.view === 'history') {
+          event.preventDefault();
+          search.focus();
+          search.select();
+        }
+        return;
+      }
+      if (event.key === 'ArrowDown' || event.key === 'j') {
+        if (state.view === 'history') {
+          event.preventDefault();
+          moveCommitSelection(1);
+        }
+        return;
+      }
+      if (event.key === 'ArrowUp' || event.key === 'k') {
+        if (state.view === 'history') {
+          event.preventDefault();
+          moveCommitSelection(-1);
+        }
+        return;
+      }
       if (event.key === 'r' || event.key === 'R') {
         event.preventDefault();
         loadGraph(true);
       }
     });
+  }
+
+  function applySavedPrefs() {
+    const prefs = loadPrefs();
+    if (prefs.order === 'date' || prefs.order === 'topo') {
+      state.order = prefs.order;
+      const sel = $('order-select');
+      if (sel) sel.value = prefs.order;
+    }
+    if (typeof prefs.limit === 'number' && prefs.limit >= 20) {
+      state.limit = prefs.limit;
+      const sel = $('limit-select');
+      if (sel) sel.value = String(prefs.limit);
+    }
+    const sidebar = $('sidebar');
+    const toggle = $('btn-toggle-sidebar');
+    const shouldCollapse =
+      typeof prefs.sidebarCollapsed === 'boolean'
+        ? prefs.sidebarCollapsed
+        : window.innerWidth <= 560;
+    if (sidebar && shouldCollapse) {
+      sidebar.classList.add('collapsed');
+      if (toggle) toggle.setAttribute('aria-pressed', 'false');
+    }
   }
 
   function boot() {
@@ -1764,6 +1877,7 @@
       bridge.onMessage((payload) => receive(typeof payload === 'string' ? payload : JSON.stringify(payload)));
     }
     wireEvents();
+    applySavedPrefs();
     switchView('history');
     loadGraph(true);
   }
