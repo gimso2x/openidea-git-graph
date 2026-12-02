@@ -291,75 +291,101 @@ pub fn parse_changed_files(name_status_raw: &str, numstat_raw: &str) -> Vec<Chan
     files
 }
 
+fn push_porcelain_entry(
+    x: char,
+    y: char,
+    path: String,
+    old_path: Option<String>,
+    unique_paths: &mut std::collections::HashSet<String>,
+    staged: &mut Vec<WorkingFile>,
+    unstaged: &mut Vec<WorkingFile>,
+    conflicted: &mut Vec<WorkingFile>,
+) {
+    if path.is_empty() {
+        return;
+    }
+    unique_paths.insert(path.clone());
+
+    let is_conflict = matches!((x, y), ('U', _) | (_, 'U') | ('A', 'A') | ('D', 'D'));
+    if is_conflict {
+        conflicted.push(WorkingFile {
+            path,
+            old_path,
+            status: format!("{x}{y}"),
+            staged: false,
+            untracked: false,
+            conflicted: true,
+        });
+        return;
+    }
+
+    if x == '?' && y == '?' {
+        unstaged.push(WorkingFile {
+            path,
+            old_path: None,
+            status: "?".into(),
+            staged: false,
+            untracked: true,
+            conflicted: false,
+        });
+        return;
+    }
+
+    if x != ' ' && x != '?' {
+        staged.push(WorkingFile {
+            path: path.clone(),
+            old_path: old_path.clone(),
+            status: x.to_string(),
+            staged: true,
+            untracked: false,
+            conflicted: false,
+        });
+    }
+    if y != ' ' && y != '?' {
+        unstaged.push(WorkingFile {
+            path,
+            old_path: None,
+            status: y.to_string(),
+            staged: false,
+            untracked: false,
+            conflicted: false,
+        });
+    }
+}
+
+/// Parses git status porcelain v1 with -z: NUL-delimited records whose paths are literal,
+/// so names with spaces, quotes or newlines need no unquoting. A rename or copy record is
+/// followed by one extra NUL-delimited record holding the original path.
 pub fn parse_porcelain_status(raw: &str) -> WorkingCopyStatus {
     let mut staged = Vec::new();
     let mut unstaged = Vec::new();
     let mut conflicted = Vec::new();
     let mut unique_paths: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut records = raw.split('\0');
 
-    for line in raw.lines() {
-        if line.len() < 4 {
+    while let Some(entry) = records.next() {
+        if entry.len() < 4 || entry.as_bytes()[2] != b' ' {
             continue;
         }
-        let bytes = line.as_bytes();
+        let bytes = entry.as_bytes();
         let x = bytes[0] as char;
         let y = bytes[1] as char;
-        let rest = &line[3..];
-        if rest.is_empty() {
-            continue;
-        }
-        let (path, old_path) = if let Some((old_p, new_p)) = rest.split_once(" -> ") {
-            (new_p.to_owned(), Some(old_p.to_owned()))
+        let path = entry[3..].to_owned();
+        let old_path = if matches!(x, 'R' | 'C') || matches!(y, 'R' | 'C') {
+            records.next().filter(|s| !s.is_empty()).map(str::to_owned)
         } else {
-            (rest.to_owned(), None)
+            None
         };
-        unique_paths.insert(path.clone());
-
-        let is_conflict = matches!((x, y), ('U', _) | (_, 'U') | ('A', 'A') | ('D', 'D'));
-        if is_conflict {
-            conflicted.push(WorkingFile {
-                path,
-                old_path,
-                status: format!("{x}{y}"),
-                staged: false,
-                untracked: false,
-                conflicted: true,
-            });
-            continue;
-        }
-
-        if x == '?' && y == '?' {
-            unstaged.push(WorkingFile {
-                path,
-                old_path: None,
-                status: "?".into(),
-                staged: false,
-                untracked: true,
-                conflicted: false,
-            });
-            continue;
-        }
-
-        if x != ' ' && x != '?' {
-            staged.push(WorkingFile {
-                path: path.clone(),
-                old_path: old_path.clone(),
-                status: x.to_string(),
-                staged: true,
-                untracked: false,
-                conflicted: false,
-            });
-        }
-        if y != ' ' && y != '?' {
-            unstaged.push(WorkingFile {
-                path,
-                old_path: None,
-                status: y.to_string(),
-                staged: false,
-                untracked: false,
-                conflicted: false,
-            });
-        }
+        push_porcelain_entry(
+            x,
+            y,
+            path,
+            old_path,
+            &mut unique_paths,
+            &mut staged,
+            &mut unstaged,
+            &mut conflicted,
+        );
     }
 
     WorkingCopyStatus {
@@ -411,7 +437,7 @@ fn detect_in_progress_op(project: &Project) -> Option<String> {
 }
 
 fn load_working_copy(project: &Project, has_head: bool) -> Result<WorkingCopyStatus, Error> {
-    let raw = run_git_ok(project, &["status", "--porcelain=v1", "-uall"])?;
+    let raw = run_git_ok(project, &["status", "--porcelain=v1", "-z", "-uall"])?;
     let mut status = parse_porcelain_status(&raw);
     // Avoid 4 rev-parse subprocesses on every refresh when no staged/conflicted state exists.
     if !status.conflicted.is_empty() || !status.staged.is_empty() {
@@ -1302,18 +1328,19 @@ mod tests {
     #[test]
     fn parses_porcelain_status_into_staged_unstaged_and_conflicted() {
         let raw = concat!(
-            "M  src/staged.rs\n",
-            " M src/unstaged.rs\n",
-            "MM src/both.rs\n",
-            "R  src/old.rs -> src/new.rs\n",
-            "?? src/untracked.rs\n",
-            "UU src/conflict.rs\n",
+            "M  src/staged.rs\0",
+            " M src/unstaged.rs\0",
+            "MM src/both.rs\0",
+            "R  src/new.rs\0src/old.rs\0",
+            "?? src/untracked.rs\0",
+            "UU src/conflict.rs\0",
         );
         let st = parse_porcelain_status(raw);
         assert_eq!(st.total_count, 6);
         assert_eq!(st.staged.len(), 3);
         assert_eq!(st.unstaged.len(), 3);
         assert_eq!(st.conflicted.len(), 1);
+        assert_eq!(st.staged[2].path, "src/new.rs");
         assert_eq!(st.staged[2].old_path.as_deref(), Some("src/old.rs"));
         assert!(st.unstaged[2].untracked);
         assert!(st.conflicted[0].conflicted);
@@ -1345,5 +1372,116 @@ mod tests {
         let (body, ns) = parse_show_body_and_name_status(raw);
         assert_eq!(body, "Subject line\n\nBody text");
         assert_eq!(ns, "M\tsrc/a.rs\nA\tsrc/b.rs\n");
+    }
+
+    #[test]
+    fn parses_porcelain_z_with_spaces_quotes_and_renames() {
+        let raw = concat!(
+            "R  new name.txt\0old name.txt\0",
+            "?? my file.txt\0",
+            " M file \"quoted\".txt\0",
+            "MM both \"spaced\" name.txt\0",
+        );
+        let st = parse_porcelain_status(raw);
+        assert_eq!(st.total_count, 4);
+        assert_eq!(st.staged.len(), 2);
+        assert_eq!(st.staged[0].path, "new name.txt");
+        assert_eq!(st.staged[0].old_path.as_deref(), Some("old name.txt"));
+        assert_eq!(st.staged[1].path, "both \"spaced\" name.txt");
+        assert_eq!(st.unstaged.len(), 3);
+        assert_eq!(st.unstaged[0].path, "my file.txt");
+        assert!(st.unstaged[0].untracked);
+        assert_eq!(st.unstaged[1].path, "file \"quoted\".txt");
+        assert_eq!(st.unstaged[2].path, "both \"spaced\" name.txt");
+    }
+
+    #[test]
+    fn load_and_stage_preserves_literal_spaced_quoted_and_renamed_paths() {
+        use openidea_plugin::mock::MockHost;
+        use openidea_plugin::ProcessOutput;
+
+        let host = MockHost::install().with_capabilities(&["project.read", "events", "process:git", "clipboard"]);
+        host.set_project_root(Some("/repo"));
+        host.on_process("git", |args, _stdin| {
+            let tail: Vec<&str> = args.iter().skip(2).map(String::as_str).collect();
+            let (stdout, status) = match tail.as_slice() {
+                ["rev-parse", "--show-toplevel"] => ("/repo\n".to_owned(), 0),
+                ["for-each-ref", ..] => ("refs/heads/main\taaa1111\t*\t\t\n".to_owned(), 0),
+                ["status", "--porcelain=v1", "-z", "-uall"] => (
+                    concat!(
+                        "R  new name.txt\0old name.txt\0",
+                        "?? my file.txt\0",
+                        " M quote \"file\".txt\0",
+                    )
+                    .to_owned(),
+                    0,
+                ),
+                ["log", "-1", "--format=%B"] => ("init\n".to_owned(), 0),
+                ["stash", "list", ..] => (String::new(), 0),
+                ["remote"] => (String::new(), 0),
+                ["log", ..] => (
+                    "\x1eaaa1111\x1faaa1111\x1f\x1fAlice\x1falice@x.io\x1f1700000000\x1finit\n".to_owned(),
+                    0,
+                ),
+                ["rev-parse", "--verify", "-q", _] => (String::new(), 1),
+                ["add", "--", _] => (String::new(), 0),
+                other => panic!("unexpected git args: {other:?}"),
+            };
+            Ok(ProcessOutput {
+                status: Some(status),
+                stdout,
+                stderr: String::new(),
+            })
+        });
+
+        let mut plugin = GitGraph::default();
+        let ctx = host.invocation();
+        plugin
+            .handle(
+                VIEW,
+                ViewEvent::Message(json!({ "op": "load", "seq": 1 }).to_string()),
+                &ctx,
+            )
+            .expect("load should succeed");
+
+        let messages = host.view_messages();
+        let graph: Value = serde_json::from_str(&messages.last().expect("a graph message").1).unwrap();
+        assert_eq!(graph["op"], "graph");
+        let wc = &graph["data"]["workingCopy"];
+        assert_eq!(wc["staged"][0]["path"], "new name.txt");
+        assert_eq!(wc["staged"][0]["oldPath"], "old name.txt");
+        assert_eq!(wc["unstaged"][0]["path"], "my file.txt");
+        assert_eq!(wc["unstaged"][1]["path"], "quote \"file\".txt");
+
+        for (seq, index) in [(2u64, 0usize), (3, 1)] {
+            let path = wc["unstaged"][index]["path"].as_str().unwrap().to_owned();
+            plugin
+                .handle(
+                    VIEW,
+                    ViewEvent::Message(
+                        json!({ "op": "git-action", "seq": seq, "action": "stage", "path": path })
+                            .to_string(),
+                    ),
+                    &ctx,
+                )
+                .expect("stage should succeed");
+            let result: Value = serde_json::from_str(&host.view_messages().last().unwrap().1).unwrap();
+            assert_eq!(result["op"], "action-result");
+            assert_eq!(result["ok"], true, "stage failed: {result}");
+        }
+
+        let stage_runs: Vec<Vec<String>> = host
+            .process_runs()
+            .into_iter()
+            .filter(|run| run.args.get(2).map(String::as_str) == Some("add"))
+            .map(|run| run.args)
+            .collect();
+        assert_eq!(
+            stage_runs,
+            vec![
+                vec!["-c", "core.quotepath=false", "add", "--", "my file.txt"],
+                vec!["-c", "core.quotepath=false", "add", "--", "quote \"file\".txt"],
+            ]
+        );
     }
 }
