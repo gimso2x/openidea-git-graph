@@ -1,7 +1,7 @@
 id = "gimso2x.git-graph"
 name = "Git Graph"
 version = "0.1.0"
-description = "Sourcetree and VS Code Git Graph style commit graph in the left sidebar: high-contrast branch lanes, Working Copy staging and commit, two-commit comparison, stashes, and right-click Git actions."
+description = "Sourcetree and VS Code Git Graph style commit graph in the bottom panel: high-contrast branch lanes, Working Copy staging and commit, two-commit comparison, stashes, and right-click Git actions."
 authors = ["gimso2x"]
 license = "MIT"
 categories = ["vcs"]
@@ -25,7 +25,7 @@ optional = ["clipboard"]
 id = "git-graph"
 title = "Git Graph"
 icon = "icons/git-graph.svg"
-location = "left"
+location = "bottom"
 web = "web/index.html"
 header = "none"
 

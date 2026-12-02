@@ -1,6 +1,8 @@
 # Git Graph for OpenIDEA
 
-A Sourcetree and VS Code Git Graph style commit graph for [OpenIDEA](https://github.com/l0ng-ai/openidea), docked in the left sidebar.
+A Sourcetree and VS Code Git Graph style commit graph for [OpenIDEA](https://github.com/l0ng-ai/openidea), docked in the bottom panel.
+
+[docs/screenshot.png]
 
 ## What it does
 
@@ -17,7 +19,7 @@ A Sourcetree and VS Code Git Graph style commit graph for [OpenIDEA](https://git
 
 1. Download `gimso2x.git-graph-<version>.oiplugin` from [Releases](https://github.com/gimso2x/openidea-git-graph/releases).
 2. In OpenIDEA, open **Settings > Plugins**, open the gear menu, and choose **Install Plugin from Package File...**.
-3. Review the permissions it asks for and confirm. The Git Graph icon appears in the left sidebar.
+3. Review the permissions it asks for and confirm. The Git Graph tab appears in the bottom panel.
 
 Requires OpenIDEA 1.19 or newer (`engines.openidea = "^1.19"`).
 
@@ -60,7 +62,7 @@ node scripts/check-graph.cjs     # lane layout: no two lanes share a column
 
 | Path | What |
 | --- | --- |
-| `plugin.toml` | Manifest: the left-sidebar view, commands, capabilities. |
+| `plugin.toml` | Manifest: the bottom-panel view, commands, capabilities. |
 | `src/lib.rs` | The WASM component: Git process calls, parsing, view messages. |
 | `web/index.html` | The view markup, with `data-i18n` keys. |
 | `web/styles.css` | Theme-token driven styles, including the narrow-sidebar layout. |

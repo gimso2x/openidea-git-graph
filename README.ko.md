@@ -1,6 +1,8 @@
 # OpenIDEA용 Git Graph
 
-[Sourcetree](https://www.sourcetreeapp.com/)와 VS Code Git Graph 스타일의 커밋 그래프를 [OpenIDEA](https://github.com/l0ng-ai/openidea) 왼쪽 사이드바에 붙이는 플러그인입니다.
+[Sourcetree](https://www.sourcetreeapp.com/)와 VS Code Git Graph 스타일의 커밋 그래프를 [OpenIDEA](https://github.com/l0ng-ai/openidea) 하단 패널에 붙이는 플러그인입니다.
+
+[docs/screenshot.png]
 
 ## 기능
 
@@ -17,7 +19,7 @@
 
 1. [Releases](https://github.com/gimso2x/openidea-git-graph/releases)에서 `gimso2x.git-graph-<버전>.oiplugin`을 내려받습니다.
 2. OpenIDEA에서 **Settings > Plugins**를 열고 톱니바퀴 메뉴의 **Install Plugin from Package File...**을 선택합니다.
-3. 요청하는 권한을 확인하고 설치하면 왼쪽 사이드바에 Git Graph 아이콘이 나타납니다.
+3. 요청하는 권한을 확인하고 설치하면 하단 패널에 Git Graph 탭이 나타납니다.
 
 OpenIDEA 1.19 이상이 필요합니다(`engines.openidea = "^1.19"`).
 
@@ -60,7 +62,7 @@ node scripts/check-graph.cjs     # 레인 배치: 두 레인이 같은 열을 �
 
 | 경로 | 내용 |
 | --- | --- |
-| `plugin.toml` | 매니페스트: 왼쪽 사이드바 뷰, 커맨드, 권한. |
+| `plugin.toml` | 매니페스트: 하단 패널 뷰, 커맨드, 권한. |
 | `src/lib.rs` | WASM 컴포넌트: Git 프로세스 호출, 파싱, 뷰 메시지. |
 | `web/index.html` | 뷰 마크업(`data-i18n` 키 포함). |
 | `web/styles.css` | 테마 토큰 기반 스타일과 좁은 사이드바 레이아웃. |
