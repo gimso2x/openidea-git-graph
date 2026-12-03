@@ -1,6 +1,6 @@
 id = "gimso2x.git-graph"
 name = "Git Graph"
-version = "0.1.0"
+version = "0.1.1"
 description = "Sourcetree and VS Code Git Graph style commit graph in the bottom panel: high-contrast branch lanes, Working Copy staging and commit, two-commit comparison, stashes, and right-click Git actions."
 authors = ["gimso2x"]
 license = "MIT"

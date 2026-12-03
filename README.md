@@ -9,7 +9,7 @@ A Sourcetree and VS Code Git Graph style commit graph for [OpenIDEA](https://git
 - **Commit graph** - high-contrast branch lanes (WCAG AA on dark surfaces), merge and HEAD markers, topological or date ordering, and a commit limit you choose.
 - **Repository sidebar** - Working Copy, History, branches with `upstream` state (`↑2`, `↓1`, `↑3 ↓1`, `×` for a deleted upstream), remotes, tags and stashes, each collapsible.
 - **Working Copy view** - conflicted, staged and unstaged files, per-file stage/unstage/discard, stage all, commit, amend, `--no-verify`, commit-and-push, and stashing.
-- **Commit details** - full message, parents, changed files with additions and deletions, and a diff for any file, opened in the IDE's own diff viewer.
+- **Commit details** - full message, parents, changed files with additions and deletions. Double-click a file (or select it and press `Enter`) to open its change against the previous revision in the IDE's own diff viewer.
 - **Two-commit comparison** - `Ctrl/Cmd`-click two commits to see what changed between them, file by file.
 - **Git actions from the context menu** - checkout, branch, tag, merge, rebase, cherry-pick, revert, reset, push/fetch/pull, stash apply/pop/drop/branch, rename and delete branches, delete remote branches, delete and push tags.
 - **Keyboard** - `↑`/`↓` (or `k`/`j`) move through commits, `/` focuses search, `R` refreshes, `Esc` clears.

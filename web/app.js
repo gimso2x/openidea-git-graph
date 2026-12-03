@@ -744,7 +744,8 @@
         stat.appendChild(el('span', 'stat-del', '-' + (file.deletions || 0)));
         row.appendChild(stat);
       }
-      row.addEventListener('click', () => {
+      row.tabIndex = -1;
+      const openDiff = () => {
         if (compare) {
           send({
             op: 'open-compare-diff',
@@ -763,12 +764,32 @@
             status: file.status,
           });
         }
+      };
+      const selectRow = () => {
+        for (const other of container.querySelectorAll('.detail-file-row.selected')) {
+          other.classList.remove('selected');
+        }
+        row.classList.add('selected');
+        row.focus();
+      };
+      row.addEventListener('click', selectRow);
+      row.addEventListener('dblclick', (event) => {
+        event.preventDefault();
+        selectRow();
+        openDiff();
+      });
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          openDiff();
+        }
       });
       row.addEventListener('contextmenu', (event) => {
         event.preventDefault();
         event.stopPropagation();
+        selectRow();
         const items = [
-          { label: t('menu.viewDiff'), action: () => row.click() },
+          { label: t('menu.viewDiff'), action: openDiff },
         ];
         if (!compare && state.selected) {
           items.push({

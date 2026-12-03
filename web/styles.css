@@ -811,6 +811,14 @@ html, body {
   background: var(--gg-bg-hover);
 }
 
+.detail-file-row:focus {
+  outline: none;
+}
+
+.detail-file-row.selected {
+  background: var(--gg-bg-selected);
+}
+
 .file-status {
   display: inline-flex;
   align-items: center;
