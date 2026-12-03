@@ -169,6 +169,9 @@
         state.loading = false;
         showBanner(message.message || t('err.unknown'), true);
         break;
+      case 'diff-error':
+        showBanner(message.error || t('err.unknown'), true);
+        break;
       case 'action-result':
         handleActionResult(message);
         break;
@@ -757,7 +760,7 @@
           });
         } else if (state.selected) {
           send({
-            op: 'open-diff',
+            op: 'open-commit-diff',
             hash: state.selected,
             path: file.path,
             oldPath: file.oldPath,

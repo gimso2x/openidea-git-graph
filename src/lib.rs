@@ -1198,7 +1198,8 @@ impl Views for GitGraph {
                     Err(e) => post(&json!({ "op": "error", "seq": seq, "message": e.to_string() })),
                 }
             }
-            "open-diff" => {
+            // Not "open-diff": the IDE's web view host takes that op itself (it expects the diff text).
+            "open-commit-diff" => {
                 let hash = v.get("hash").and_then(Value::as_str).unwrap_or("");
                 let path = v.get("path").and_then(Value::as_str).unwrap_or("");
                 let old_path = v.get("oldPath").and_then(Value::as_str);
@@ -1483,5 +1484,49 @@ mod tests {
                 vec!["-c", "core.quotepath=false", "add", "--", "quote \"file\".txt"],
             ]
         );
+    }
+
+    #[test]
+    fn open_commit_diff_opens_parent_against_commit() {
+        use openidea_plugin::mock::MockHost;
+        use openidea_plugin::ProcessOutput;
+
+        let host = MockHost::install().with_capabilities(&["project.read", "events", "process:git"]);
+        host.set_project_root(Some("/repo"));
+        host.on_process("git", |args, _stdin| {
+            let tail: Vec<&str> = args.iter().skip(2).map(String::as_str).collect();
+            let (stdout, status) = match tail.as_slice() {
+                ["show", "bbb2222^:src/old.ts"] => ("before\n".to_owned(), 0),
+                ["show", "bbb2222:src/new.ts"] => ("after\n".to_owned(), 0),
+                other => panic!("unexpected git args: {other:?}"),
+            };
+            Ok(ProcessOutput { status: Some(status), stdout, stderr: String::new() })
+        });
+
+        let mut plugin = GitGraph::default();
+        plugin
+            .handle(
+                VIEW,
+                ViewEvent::Message(
+                    json!({
+                        "op": "open-commit-diff",
+                        "seq": 1,
+                        "hash": "bbb2222",
+                        "path": "src/new.ts",
+                        "oldPath": "src/old.ts",
+                        "status": "R",
+                    })
+                    .to_string(),
+                ),
+                &host.invocation(),
+            )
+            .expect("open-commit-diff should succeed");
+
+        let diffs = host.opened_diffs();
+        assert_eq!(diffs.len(), 1, "messages: {:?}", host.view_messages());
+        let (diff, file_name) = &diffs[0];
+        assert_eq!(diff.left.as_deref(), Some("before\n"));
+        assert_eq!(diff.right.as_deref(), Some("after\n"));
+        assert_eq!(file_name.as_deref(), Some("src/new.ts"));
     }
 }
